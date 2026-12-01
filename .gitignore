@@ -3,3 +3,11 @@
 
 # Fichiers générés par le build
 **/dist/
+
+**/writable/keys/
+
+**/android
+**/vendor
+**/writable/debugbar
+**/backend/
+**/backend/app/Config/

@@ -1,26 +1,35 @@
-import { ref, computed, inject, type InjectionKey, type ComputedRef } from 'vue';
-import { stockageService } from '@/services/stockage';
-import type { Projet, Tache } from '@/types/taches';
+import {
+  ref,
+  computed,
+  inject,
+  type InjectionKey,
+  type ComputedRef,
+} from "vue";
+import { stockageService } from "@/services/stockage";
+import type { Projet, Tache } from "@/types/taches";
 
 export interface TachesStore {
-  projets:Projet[];
+  projets: Projet[];
   taches: Tache[];
   tachesRacines: ComputedRef<Tache[]>;
   chronoActifId: string | null;
-  secondesChrono:  number;
+  secondesChrono: number;
   getEnfants: (parentId: string) => Tache[];
   getDureeEstimee: (tache: Tache) => number;
   getTempsPasse: (tache: Tache) => number;
   getAvancement: (tache: Tache) => number;
   getPlageDates: (tache: Tache) => { debut: string | null; fin: string | null };
-  ajouterTache: (payload: Omit<Tache, 'id' | 'date_creation'>) => Promise<string>;
+  ajouterTache: (
+    payload: Omit<Tache, "id" | "date_creation">,
+  ) => Promise<string>;
   modifierTache: (tacheId: string, champs: Partial<Tache>) => Promise<void>;
   supprimerTache: (tacheId: string) => Promise<void>;
   basculerChrono: (tache: Tache) => Promise<void>;
   nettoyer: () => void;
 }
 
-export const TachesStoreKey: InjectionKey<ComputedRef<TachesStore | null>> = Symbol('TachesStore');
+export const TachesStoreKey: InjectionKey<ComputedRef<TachesStore | null>> =
+  Symbol("TachesStore");
 
 export function useTaches(userId: string): TachesStore {
   const projets = ref<Projet[]>([]);
@@ -54,24 +63,29 @@ export function useTaches(userId: string): TachesStore {
 
   const getAvancement = (tache: Tache): number => {
     const enfants = getEnfants(tache.id);
-    if (!enfants.length) return Math.min(100, Math.max(0, tache.avancement || 0));
+    if (!enfants.length)
+      return Math.min(100, Math.max(0, tache.avancement || 0));
 
     const poidsTotal = enfants.reduce((acc, e) => acc + getDureeEstimee(e), 0);
     if (poidsTotal > 0) {
       const sommePonderee = enfants.reduce(
         (acc, e) => acc + getDureeEstimee(e) * getAvancement(e),
-        0
+        0,
       );
       return Math.round(sommePonderee / poidsTotal);
     }
 
-    const moyenne = enfants.reduce((acc, e) => acc + getAvancement(e), 0) / enfants.length;
+    const moyenne =
+      enfants.reduce((acc, e) => acc + getAvancement(e), 0) / enfants.length;
     return Math.round(moyenne);
   };
 
-  const getPlageDates = (tache: Tache): { debut: string | null; fin: string | null } => {
+  const getPlageDates = (
+    tache: Tache,
+  ): { debut: string | null; fin: string | null } => {
     const enfants = getEnfants(tache.id);
-    if (!enfants.length) return { debut: tache.date_debut, fin: tache.date_fin };
+    if (!enfants.length)
+      return { debut: tache.date_debut, fin: tache.date_fin };
 
     const debuts: string[] = tache.date_debut ? [tache.date_debut] : [];
     const fins: string[] = tache.date_fin ? [tache.date_fin] : [];
@@ -88,8 +102,25 @@ export function useTaches(userId: string): TachesStore {
     };
   };
 
-  const ajouterTache = (payload: Omit<Tache, 'id' | 'date_creation'>) =>
-    stockageService.ajouterTache(userId, payload);
+  const ajouterTache = async (
+    payload: Omit<Tache, "id" | "date_creation">,
+  ): Promise<string> => {
+    const aujourdHui = new Date().toISOString().split("T")[0];
+
+    if (payload.date_debut && payload.date_debut < aujourdHui) {
+      throw new Error(
+        "La date de début ne peut pas être antérieure à aujourd'hui.",
+      );
+    }
+
+    if ( payload.date_debut && payload.date_fin && payload.date_debut > payload.date_fin ) {
+      throw new Error(
+        "La date de début ne peut pas être supérieure à la date de fin.",
+      );
+    }
+
+    return stockageService.ajouterTache(userId, payload);
+  };
 
   const modifierTache = (tacheId: string, champs: Partial<Tache>) =>
     stockageService.modifierTache(userId, tacheId, champs);
@@ -97,28 +128,40 @@ export function useTaches(userId: string): TachesStore {
   const supprimerTache = async (tacheId: string) => {
     const collecter = (pid: string): string[] => {
       const enfants = getEnfants(pid);
-      return enfants.reduce((acc, e) => [...acc, e.id, ...collecter(e.id)], [] as string[]);
+      return enfants.reduce(
+        (acc, e) => [...acc, e.id, ...collecter(e.id)],
+        [] as string[],
+      );
     };
-    await stockageService.supprimerTacheCascade(userId, [tacheId, ...collecter(tacheId)]);
+    await stockageService.supprimerTacheCascade(userId, [
+      tacheId,
+      ...collecter(tacheId),
+    ]);
   };
 
   const basculerChrono = async (tache: Tache) => {
     if (chronoActifId.value === tache.id) {
       if (intervalId) clearInterval(intervalId);
-      const minutesAjoutees = Math.max(1, Math.round(secondesChrono.value / 60));
+      const minutesAjoutees = Math.max(
+        1,
+        Math.round(secondesChrono.value / 60),
+      );
       chronoActifId.value = null;
       secondesChrono.value = 0;
 
       const nouveauTemps = (tache.temps_passe_min || 0) + minutesAjoutees;
       const nouvelAvancement =
         tache.duree_estimee_min > 0
-          ? Math.min(100, Math.round((nouveauTemps / tache.duree_estimee_min) * 100))
+          ? Math.min(
+              100,
+              Math.round((nouveauTemps / tache.duree_estimee_min) * 100),
+            )
           : tache.avancement;
 
       await modifierTache(tache.id, {
         temps_passe_min: nouveauTemps,
         avancement: nouvelAvancement,
-        statut: nouvelAvancement === 100 ? 'TERMINE' : 'EN_COURS',
+        statut: nouvelAvancement === 100 ? "TERMINE" : "EN_COURS",
       });
     } else {
       if (chronoActifId.value) {
@@ -133,14 +176,16 @@ export function useTaches(userId: string): TachesStore {
     }
   };
 
-  const tachesRacines = computed(() => taches.value.filter((t) => t.parent_id === null));
+  const tachesRacines = computed(() =>
+    taches.value.filter((t) => t.parent_id === null),
+  );
 
   const nettoyer = () => {
     unsubProjets();
     unsubTaches();
     if (intervalId) clearInterval(intervalId);
   };
-return {
+  return {
     get projets() {
       return projets.value;
     },
@@ -170,7 +215,9 @@ return {
 export function useTachesInjecte(): ComputedRef<TachesStore | null> {
   const store = inject(TachesStoreKey);
   if (!store) {
-    throw new Error('TachesStore non fourni : appelle provide(TachesStoreKey, store) dans le parent.');
+    throw new Error(
+      "TachesStore non fourni : appelle provide(TachesStoreKey, store) dans le parent.",
+    );
   }
   return store;
 }

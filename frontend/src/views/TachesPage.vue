@@ -31,9 +31,10 @@ const nouvelleTacheTitre = ref('');
 const nouvelleTacheDuree = ref(60);
 const nouvelleTacheDebut = ref('');
 const nouvelleTacheFin = ref('');
+const erreurTache = ref('');
 
 const estConnecte = computed(
-  () => Boolean(projetsStoreRef.value && tachesStoreRef)
+  () => Boolean(projetsStoreRef.value && tachesStoreRef.value)
 );
 
 const projetActif = computed(() => {
@@ -59,21 +60,28 @@ const creerTacheRacine = async () => {
   const tStore = tachesStoreRef.value;
   if (!tStore || !projetId.value || !nouvelleTacheTitre.value.trim()) return;
 
-  await tStore.ajouterTache({
-    projet_id: projetId.value,
-    parent_id: null,
-    titre: nouvelleTacheTitre.value.trim(),
-    date_debut: nouvelleTacheDebut.value || null,
-    date_fin: nouvelleTacheFin.value || null,
-    duree_estimee_min: Number(nouvelleTacheDuree.value) || 0,
-    temps_passe_min: 0,
-    avancement: 0,
-    statut: 'A_FAIRE',
-  });
+  erreurTache.value = '';
 
-  nouvelleTacheTitre.value = '';
-  nouvelleTacheDebut.value = '';
-  nouvelleTacheFin.value = '';
+  try {
+      await tStore.ajouterTache({
+      projet_id: projetId.value,
+      parent_id: null,
+      titre: nouvelleTacheTitre.value.trim(),
+      date_debut: nouvelleTacheDebut.value || null,
+      date_fin: nouvelleTacheFin.value || null,
+      duree_estimee_min: Number(nouvelleTacheDuree.value) || 0,
+      temps_passe_min: 0,
+      avancement: 0,
+      statut: 'A_FAIRE',
+    });
+
+    nouvelleTacheTitre.value = '';
+    nouvelleTacheDebut.value = '';
+    nouvelleTacheFin.value = '';
+  } catch (error) {
+    console.error('Erreur lors de la création de la tâche :', error);
+    erreurTache.value = error.message || 'Une erreur est survenue.';
+  }
 };
 
 const retourProjets = () => {
@@ -143,6 +151,10 @@ const retourProjets = () => {
           </div>
         </section>
 
+        <div v-if="erreurTache" class="message-erreur">
+          {{ erreurTache }}
+        </div>
+
         <form class="barre-ajout" @submit.prevent="creerTacheRacine">
           <input
             v-model="nouvelleTacheTitre"
@@ -183,6 +195,16 @@ const retourProjets = () => {
   max-width: 900px;
   margin: 0 auto;
   padding-bottom: 2rem;
+}
+
+.message-erreur {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-size: 0.9rem;
+  font-weight: 500;
 }
 
 /* Bloc authentification & état vide */

@@ -8,5 +8,8 @@ export default defineConfig({
     // permet d'écrire  import api from '@/services/api'
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
-  server: { port: 8100, host: true },
+  server: { port: 8100, host: true ,
+    allowedHosts: ['volunteers-makes-courage-moss.trycloudflare.com']
+  },
+
 });
