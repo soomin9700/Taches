@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { Projet } from '@/types/taches';
-import type { StatsProjet } from '@/types/taches';
+import type { Projet, StatsProjet } from '@/types/taches';
 import { formatDuree } from '@/utils/format';
+import { computed } from 'vue';
 
-defineProps<{
+const props = defineProps<{
   projet: Projet;
   stats: StatsProjet;
 }>();
@@ -13,6 +13,19 @@ const emit = defineEmits<{
   (e: 'archiver', id: string): void;
   (e: 'supprimer', id: string): void;
 }>();
+
+const avancement = computed(() =>
+  Math.min(100, Math.max(0, props.stats.avancement || 0))
+);
+const tempsRestant = computed(
+  () => props.stats.dureeEstimee - props.stats.tempsPasse
+);
+const depasse = computed(() => tempsRestant.value < 0);
+const periode = computed(() => {
+  const { debut, fin } = props.stats;
+  if (!debut && !fin) return 'Sans dates';
+  return `${debut || '…'} à ${fin || '…'}`;
+});
 </script>
 
 <template>
@@ -31,7 +44,7 @@ const emit = defineEmits<{
       <div class="actions">
         <button
           type="button"
-          class="icone "
+          class="icone"
           :aria-label="`Archiver ${projet.nom}`"
           @click="emit('archiver', projet.id)"
         >
@@ -78,106 +91,130 @@ const emit = defineEmits<{
       </dl>
     </div>
 
-    <div class="barre-fond">
-      <div
-        class="barre-remplissage"
-        :style="{ width: stats.avancement + '%' }"
-      ></div>
-    </div>
-
-    <div class="carte-meta">
-      <span>{{ formatDuree(stats.tempsPasse) }} / {{ formatDuree(stats.dureeEstimee) }}</span>
-      <span>{{ stats.nbTachesRacines }} tâche(s)</span>
-      <span v-if="stats.debut || stats.fin">
-        {{ stats.debut || '...' }} → {{ stats.fin || '...' }}
-      </span>
-    </div>
-
-    <div class="carte-actions" @click.stop>
-      <button type="button" class="btn-mini" @click="emit('archiver', projet.id)">
-        Archiver
-      </button>
-      <button type="button" class="btn-mini" @click="emit('supprimer', projet.id)">
-        Supprimer
-      </button>
-    </div>
+    <footer class="card-pied">
+      <!-- <span class="pastille" :class="{ fini: avancement >= 100 }" /> -->
+      <!-- <span>{{ avancement >= 100 ? 'Terminé' : 'En cours' }}</span> -->
+      <span class="periode">{{ periode }}</span>
+    </footer>
   </article>
 </template>
 
 <style scoped>
-.carte-projet {
-  border: 1px solid #d4d4d8;
-  background: #ffffff;
-  padding: 14px;
-  border-radius: 4px;
-  cursor: pointer;
-}
+.card {
+  --encre: #1c2b2d;
+  --encre-douce: #5f7476;
+  --accent: #0f766e;
+  --alerte: #c2410c;
 
-.carte-projet:hover {
-  border-color: #18181b;
-}
-
-.carte-haut {
+  position: relative;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 16px 12px;
+  background: #ffffff;
+  border: 1px solid #dde5e4;
+  border-radius: 12px;
+  color: var(--encre);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  width: 47%;
 }
+.card:hover { border-color: #b5c6c4; box-shadow: 0 4px 14px rgba(28, 43, 45, 0.08); }
+.card:focus-within { border-color: var(--accent); }
 
-.nom-projet {
-  font-size: 15px;
-  font-weight: 600;
-  color: #18181b;
-}
-
-.pourcent {
-  font-size: 14px;
-  font-weight: 600;
-  color: #18181b;
-  font-variant-numeric: tabular-nums;
-}
-
-.barre-fond {
-  height: 4px;
-  background: #e4e4e7;
-  margin: 8px 0;
-  border-radius: 2px;
+/* En-tête */
+.card-haut { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.titre { margin: 0; min-width: 0; font-size: 1rem; font-weight: 650; }
+.titre-lien {
+  all: unset;
+  display: block;
+  cursor: pointer;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
+/* Toute la carte est cliquable */
+.titre-lien::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
+.titre-lien:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.barre-remplissage {
-  height: 100%;
-  background: #18181b;
-  transition: width 0.2s;
+.actions { position: relative; z-index: 1; display: flex; gap: 2px; opacity: 0; transition: opacity 0.15s ease; }
+.card:hover .actions, .card:focus-within .actions { opacity: 1; }
+@media (hover: none) { .actions { opacity: 1; } }
+
+.icone {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--encre-douce);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
 }
+.icone svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icone:hover { background: #eef3f2; color: var(--encre); }
+.icone-danger:hover { background: #fdf0ec; color: var(--alerte); }
+.icone:focus-visible { outline: 2px solid var(--accent); }
 
-.carte-meta {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
-  color: #52525b;
+/* Corps */
+.card-corps { display: flex; align-items: center; gap: 18px; }
+
+.anneau {
+  --p: 0;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), #e3ecea 0);
+}
+.anneau-texte {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.carte-actions {
+.chiffres {
+  flex: 1;
+  min-width: 0;
+  /* display: grid; */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.chiffre dt { font-size: 0.72rem; color: var(--encre-douce); }
+.chiffre dd {
+  margin: 2px 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chiffre dd.depasse { color: var(--alerte); }
+
+/* Pied */
+.card-pied {
   display: flex;
+  align-items: center;
   gap: 6px;
-  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eef3f2;
+  font-size: 0.76rem;
+  color: var(--encre-douce);
 }
+.pastille { width: 7px; height: 7px; border-radius: 50%; background: #d19a2a; }
+.pastille.fini { background: var(--accent); }
+.periode { margin-left: auto; font-variant-numeric: tabular-nums; }
 
-.btn-mini {
-  background: #ffffff;
-  color: #18181b;
-  border: 1px solid #d4d4d8;
-  padding: 3px 8px;
-  font-size: 11px;
-  border-radius: 3px;
-  cursor: pointer;
-}
-
-.btn-mini:hover {
-  background: #f4f4f5;
+@media (prefers-reduced-motion: reduce) {
+  .card, .actions { transition: none; }
 }
 </style>

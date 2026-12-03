@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, nextTick, onMounted, onUnmounted } from "vue";
 import {
   IonPage,
   IonHeader,
@@ -7,9 +7,13 @@ import {
   IonTitle,
   IonContent,
   IonButton,
+  IonButtons,
   IonInput,
-  IonItem,
   IonToast,
+  IonFab,
+  IonFabButton,
+  IonIcon,
+  IonModal,
 } from "@ionic/vue";
 import { add, todayOutline, timeOutline, checkmarkCircleOutline } from "ionicons/icons";
 import { signInWithPopup, signInAnonymously, signOut } from "firebase/auth";
@@ -60,6 +64,24 @@ const nombreTotalActives = computed(() =>
   tachesAujourdHui.value.length + tachesASvenir.value.length,
 );
 
+// const ouvrirFormulaire = () => {
+//   nouveauProjetNom.value = "";
+//   formulaireOuvert.value = true;
+// };
+
+// const fermerFormulaire = () => {
+//   formulaireOuvert.value = false;
+// };
+
+// const focusChampNom = async () => {
+//   await nextTick();
+//   try {
+//     await champNom.value?.$el.setFocus();
+//   } catch {
+//     // Le focus automatique est facultatif.
+//   }
+// };
+
 const ouvrirFormulaire = () => {
   nouveauProjetNom.value = "";
   formulaireOuvert.value = true;
@@ -69,19 +91,21 @@ const fermerFormulaire = () => {
   formulaireOuvert.value = false;
 };
 
+// Donne le focus au champ dès que la modale est affichée
 const focusChampNom = async () => {
   await nextTick();
   try {
     await champNom.value?.$el.setFocus();
   } catch {
-    // Le focus automatique est facultatif.
+    // Le focus automatique est un confort : on ignore l'erreur éventuelle.
   }
 };
 
 const creerProjet = async () => {
   const pStore = projetsStoreRef.value;
-  if (!pStore || !nouveauProjetNom.value.trim()) return;
-  const id = await pStore.ajouterProjet(nouveauProjetNom.value.trim());
+  const nom = nouveauProjetNom.value.trim();
+  if (!pStore || !nom) return;
+  const id = await pStore.ajouterProjet(nom);
   nouveauProjetNom.value = "";
   formulaireOuvert.value = false;
   if (id) router.push(`/tabs/projets/${id}`);
@@ -89,151 +113,6 @@ const creerProjet = async () => {
 
 const ouvrirTache = (tache: { projet_id: string | null }) => {
   if (tache.projet_id) router.push(`/tabs/projets/${tache.projet_id}`);
-};
-
-const testerAuthentificationBackend = async () => {
-  chargementTestAuth.value = true;
-  resultatTestAuth.value = "";
-
-  try {
-    const user = auth.currentUser;
-
-    if (!user) {
-      throw new Error("Aucun utilisateur connecté.");
-    }
-
-    // Récupérer le token d'identification Firebase
-    const idToken = await user.getIdToken();
-
-    // Appeler notre route protégée CodeIgniter
-    const response = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/test-auth`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-        },
-      },
-    );
-
-    const resultat = await response.json();
-
-    if (!response.ok) {
-      throw new Error(resultat.message || "Authentification refusée.");
-    }
-
-    resultatTestAuth.value = `Authentification réussie ! UID : ${resultat.uid}`;
-  } catch (error) {
-    console.error("Erreur test authentification :", error);
-
-    resultatTestAuth.value =
-      error instanceof Error ? error.message : "Erreur inconnue.";
-  } finally {
-    chargementTestAuth.value = false;
-  }
-};
-
-const testerLectureFirestore = async () => {
-  chargementTestFirestore.value = true;
-  resultatTestFirestore.value = "";
-
-  try {
-    const user = auth.currentUser;
-
-    if (!user) {
-      throw new Error("Aucun utilisateur connecté.");
-    }
-
-    // Récupérer le token d'identification Firebase
-    const idToken = await user.getIdToken();
-
-    // Appeler la route protégée qui lit Firestore
-    const response = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/test-firestore`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-        },
-      },
-    );
-
-    const resultat = await response.json();
-
-    if (!response.ok) {
-      throw new Error(resultat.message || "Échec de la lecture Firestore.");
-    }
-
-    resultatTestFirestore.value =
-      `Lecture réussie ! Nombre de tokens : ${resultat.nombreTokens}. ` +
-      `Plateforme(s) : ${resultat.plateformes.join(", ") || "aucune"}.` +
-      `
-      Message : ${resultat.message}` +
-      `
-      UID: ${resultat.uid}`;
-  } catch (error) {
-    console.error("Erreur test Firestore :", error);
-
-    resultatTestFirestore.value =
-      error instanceof Error ? error.message : "Erreur inconnue.";
-  } finally {
-    chargementTestFirestore.value = false;
-  }
-};
-
-const testerEnvoiNotification = async () => {
-  chargementTestNotification.value = true;
-  resultatTestNotification.value = "";
-
-  try {
-    const user = auth.currentUser;
-
-    if (!user) {
-      throw new Error("Aucun utilisateur connecté.");
-    }
-
-    // Récupérer le token d'identification Firebase
-    const idToken = await user.getIdToken();
-
-    // Envoyer la demande au backend
-    const response = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/test-notification`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          titre: "Gargote Mobile",
-          corps: "Bravo ! Ta première notification FCM est en cours de test.",
-        }),
-      },
-    );
-
-    // const resultat = await response.json();
-    const texte = await response.text();
-
-    console.log("Statut HTTP :", response.status);
-    console.log("URL appelée :", response.url);
-    console.log("Type de réponse :", response.headers.get("content-type"));
-    console.log("Réponse brute du backend :", texte);
-
-    // if (!response.ok) {
-    //   throw new Error(
-    //     resultat.message || "Échec de l’envoi de la notification.",
-    //   );
-    // }
-
-    // resultatTestNotification.value = `${resultat.message} Nombre d'appareils ciblés : ${resultat.nombreEnvoyes}.`;
-  } catch (error) {
-    console.error("Erreur test notification :", error);
-
-    resultatTestNotification.value =
-      error instanceof Error ? error.message : "Erreur inconnue.";
-  } finally {
-    chargementTestNotification.value = false;
-  }
 };
 
 const toastOuvert = ref(false);

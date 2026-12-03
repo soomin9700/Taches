@@ -2,33 +2,24 @@ import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { RappelTache, Tache } from "@/types/taches";
 
+// export interface RappelTache {
+//   date: string;  // YYYY-MM-DD
+//   heure: string; // HH:mm
+// }
+
 const TYPE_RAPPEL = "rappel-tache";
 
-/**
- * Vérifie que l'application fonctionne sur Android natif.
- */
 function estAndroid(): boolean {
-  return (
-    Capacitor.isNativePlatform() &&
-    Capacitor.getPlatform() === "android"
-  );
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 }
 
-/**
- * Vérifie les autorisations nécessaires :
- * - affichage des notifications ;
- * - alarmes exactes Android.
- *
- * Si une autorisation est refusée, on arrête le processus.
- */
+// Vérifie les deux autorisations nécessaires.
 export async function verifierAutorisationsRappel(): Promise<void> {
   if (!estAndroid()) {
-    throw new Error(
-      "Les rappels locaux sont prévus ici pour Android.",
-    );
+    throw new Error("Les rappels locaux sont prévus ici pour Android.");
   }
 
-  // Autorisation d'afficher les notifications
+  // 1. Autorisation d'afficher les notifications.
   let affichage = await LocalNotifications.checkPermissions();
 
   if (affichage.display !== "granted") {
@@ -36,20 +27,15 @@ export async function verifierAutorisationsRappel(): Promise<void> {
   }
 
   if (affichage.display !== "granted") {
-    throw new Error(
-      "Autorisation d'affichage des notifications refusée.",
-    );
+    throw new Error("Autorisation d'affichage des notifications refusée.");
   }
 
-  // Autorisation des alarmes exactes
-  let exact =
-    await LocalNotifications.checkExactNotificationSetting();
+  // 2. Autorisation des alarmes exactes.
+  let exact = await LocalNotifications.checkExactNotificationSetting();
 
   if (exact.exact_alarm !== "granted") {
     await LocalNotifications.changeExactNotificationSetting();
-
-    exact =
-      await LocalNotifications.checkExactNotificationSetting();
+    exact = await LocalNotifications.checkExactNotificationSetting();
   }
 
   if (exact.exact_alarm !== "granted") {
@@ -59,17 +45,11 @@ export async function verifierAutorisationsRappel(): Promise<void> {
   }
 }
 
-/**
- * Convertit une date et une heure en Date locale.
- * Refuse les dates invalides et les dates passées.
- */
+// Convertit la date et l'heure en date locale Android.
 function convertirDateLocale(rappel: RappelTache): Date {
   if (!rappel.date || !rappel.heure) {
-    throw new Error(
-      "La date et l'heure du rappel sont obligatoires.",
-    );
+    throw new Error("La date et l'heure du rappel sont obligatoires.");
   }
-
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(rappel.date) ||
     !/^([01]\d|2[0-3]):[0-5]\d$/.test(rappel.heure)
@@ -77,25 +57,11 @@ function convertirDateLocale(rappel: RappelTache): Date {
     throw new Error("Date ou heure du rappel invalide.");
   }
 
-  const [annee, mois, jour] = rappel.date
-    .split("-")
-    .map(Number);
+  const [annee, mois, jour] = rappel.date.split("-").map(Number);
+  const [heure, minute] = rappel.heure.split(":").map(Number);
 
-  const [heure, minute] = rappel.heure
-    .split(":")
-    .map(Number);
+  const date = new Date(annee, mois - 1, jour, heure, minute, 0, 0);
 
-  const date = new Date(
-    annee,
-    mois - 1,
-    jour,
-    heure,
-    minute,
-    0,
-    0,
-  );
-
-  // Vérification de la validité du jour, mois et année
   if (
     date.getFullYear() !== annee ||
     date.getMonth() !== mois - 1 ||
@@ -105,23 +71,15 @@ function convertirDateLocale(rappel: RappelTache): Date {
   }
 
   if (date.getTime() <= Date.now()) {
-    throw new Error(
-      "La date du rappel doit être dans le futur.",
-    );
+    throw new Error("La date du rappel doit être dans le futur.");
   }
 
   return date;
 }
 
-/**
- * Génère un identifiant numérique stable pour une tâche.
- */
-function calculerIdNotification(
-  userId: string,
-  taskId: string,
-): number {
+// Identifiant numérique stable, compatible avec Android.
+function calculerIdNotification(userId: string, taskId: string): number {
   const texte = `${userId}:${taskId}`;
-
   let hash = 2166136261;
 
   for (let i = 0; i < texte.length; i++) {
@@ -132,15 +90,7 @@ function calculerIdNotification(
   return (hash >>> 0) & 0x7fffffff || 1;
 }
 
-/**
- * Vérifie qu'une notification appartient bien
- * à un rappel de cette tâche et de cet utilisateur.
- */
-function estRappelDeTache(
-  extra: any,
-  userId: string,
-  taskId: string,
-): boolean {
+function estRappelDeTache(extra: any, userId: string, taskId: string): boolean {
   return (
     extra?.type === TYPE_RAPPEL &&
     extra?.userId === userId &&
@@ -148,9 +98,7 @@ function estRappelDeTache(
   );
 }
 
-/**
- * Annule le rappel d'une tâche précise.
- */
+// Annule uniquement les notifications appartenant à cette tâche.
 export async function annulerRappelTache(
   userId: string,
   taskId: string,
@@ -158,30 +106,15 @@ export async function annulerRappelTache(
   const pending = await LocalNotifications.getPending();
 
   const notifications = pending.notifications
-    .filter((notification) =>
-      estRappelDeTache(
-        notification.extra,
-        userId,
-        taskId,
-      ),
-    )
-    .map((notification) => ({
-      id: notification.id,
-    }));
+    .filter((n) => estRappelDeTache(n.extra, userId, taskId))
+    .map((n) => ({ id: n.id }));
 
   if (notifications.length > 0) {
-    await LocalNotifications.cancel({
-      notifications,
-    });
+    await LocalNotifications.cancel({ notifications });
   }
 }
 
-/**
- * Programme ou remplace le rappel d'une tâche.
- *
- * La programmation est strictement exacte :
- * aucune notification approximative n'est acceptée.
- */
+// Programme ou remplace le rappel d'une tâche.
 export async function programmerRappelTache(
   userId: string,
   taskId: string,
@@ -194,39 +127,26 @@ export async function programmerRappelTache(
 
   const pending = await LocalNotifications.getPending();
 
-  // Récupération de l'ancien rappel de cette tâche
-  const anciennes = pending.notifications.filter(
-    (notification) =>
-      estRappelDeTache(
-        notification.extra,
-        userId,
-        taskId,
-      ),
+  // Recherche les anciennes notifications de cette tâche.
+  const anciennes = pending.notifications.filter((n) =>
+    estRappelDeTache(n.extra, userId, taskId),
   );
 
-  let id =
-    anciennes[0]?.id ??
-    calculerIdNotification(userId, taskId);
+  // Réutilise l'ancien ID lorsqu'il existe.
+  let id = anciennes[0]?.id ?? calculerIdNotification(userId, taskId);
 
-  // Évite de réutiliser l'identifiant d'une autre notification
+  // Évite d'écraser une notification appartenant à un autre élément.
   const idsUtilises = new Set(
     pending.notifications
-      .filter(
-        (notification) =>
-          !estRappelDeTache(
-            notification.extra,
-            userId,
-            taskId,
-          ),
-      )
-      .map((notification) => notification.id),
+      .filter((n) => !estRappelDeTache(n.extra, userId, taskId))
+      .map((n) => n.id),
   );
 
   while (idsUtilises.has(id)) {
     id = id >= 2147483647 ? 1 : id + 1;
   }
 
-  // Supprime l'ancien rappel avant de programmer le nouveau
+  // Supprime les anciennes versions du rappel.
   await annulerRappelTache(userId, taskId);
 
   try {
@@ -251,7 +171,7 @@ export async function programmerRappelTache(
       ],
     });
 
-    // Une programmation avec avertissement n'est pas acceptée
+    // Sécurité supplémentaire contre un éventuel fallback approximatif.
     if (resultat.warning) {
       await LocalNotifications.cancel({
         notifications: [{ id }],
@@ -262,30 +182,22 @@ export async function programmerRappelTache(
       );
     }
   } catch (error) {
-    // Évite de laisser une notification partiellement programmée
+    // Évite de laisser une notification partiellement programmée.
     try {
-      await LocalNotifications.cancel({
-        notifications: [{ id }],
-      });
+      await LocalNotifications.cancel({ notifications: [{ id }] });
     } catch {
-      // On conserve l'erreur initiale
+      // Rien à annuler si la programmation a échoué.
     }
 
     throw error;
   }
 }
 
-/**
- * Retourne la date du rappel si elle est valide et future.
- * Sinon, retourne null.
- */
-function obtenirDateRappelFuture(
-  rappel: RappelTache,
-): Date | null {
+// Vérifie qu'un rappel contient une date locale valide et future.
+function obtenirDateRappelFuture(rappel: RappelTache): Date | null {
   if (!rappel.date || !rappel.heure) {
     return null;
   }
-
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(rappel.date) ||
     !/^([01]\d|2[0-3]):[0-5]\d$/.test(rappel.heure)
@@ -293,24 +205,12 @@ function obtenirDateRappelFuture(
     return null;
   }
 
-  const [annee, mois, jour] = rappel.date
-    .split("-")
-    .map(Number);
+  const [annee, mois, jour] = rappel.date.split("-").map(Number);
+  const [heure, minute] = rappel.heure.split(":").map(Number);
 
-  const [heure, minute] = rappel.heure
-    .split(":")
-    .map(Number);
+  const date = new Date(annee, mois - 1, jour, heure, minute, 0, 0);
 
-  const date = new Date(
-    annee,
-    mois - 1,
-    jour,
-    heure,
-    minute,
-    0,
-    0,
-  );
-
+  // Vérifie que la date existe réellement.
   if (
     date.getFullYear() !== annee ||
     date.getMonth() !== mois - 1 ||
@@ -319,6 +219,7 @@ function obtenirDateRappelFuture(
     return null;
   }
 
+  // Un rappel passé ne doit pas être programmé.
   if (date.getTime() <= Date.now()) {
     return null;
   }
@@ -326,108 +227,73 @@ function obtenirDateRappelFuture(
   return date;
 }
 
-/**
- * Synchronise les rappels locaux avec les tâches Firestore.
- *
- * - Supprime les rappels devenus inutiles.
- * - Conserve les rappels déjà correctement programmés.
- * - Programme les rappels manquants.
- * - Remplace les rappels dont la date ou l'heure a changé.
- */
+// Synchronise les rappels Firestore avec les notifications Android.
 export async function reconcilierRappelsTaches(
   userId: string,
   taches: Tache[],
   estTerminee: (tache: Tache) => boolean,
 ): Promise<void> {
-  if (!estAndroid()) {
-    return;
-  }
+  if (!estAndroid()) return;
 
   const pending = await LocalNotifications.getPending();
 
-  // Notifications appartenant aux rappels de cet utilisateur
+  // On ne récupère que les rappels appartenant à cet utilisateur.
   const rappelsExistants = pending.notifications.filter(
     (notification) =>
       notification.extra?.type === TYPE_RAPPEL &&
       notification.extra?.userId === userId,
   );
 
-  // Construction de la liste des rappels attendus
-  const rappelsAttendus = new Map<
-    string,
-    { tache: Tache; date: Date }
-  >();
+  // Prépare les rappels qui devraient réellement exister.
+  const rappelsAttendus = new Map<string, { tache: Tache; date: Date }>();
 
   for (const tache of taches) {
-    if (
-      !tache.rappel ||
-      !tache.rappel.actif ||
-      estTerminee(tache)
-    ) {
-      continue;
-    }
+    if (!tache.rappel || estTerminee(tache)) continue;
 
     const date = obtenirDateRappelFuture(tache.rappel);
 
-    if (!date) {
-      continue;
-    }
+    if (!date) continue;
 
-    rappelsAttendus.set(tache.id, {
-      tache,
-      date,
-    });
+    rappelsAttendus.set(tache.id, { tache, date });
   }
 
+  // Identifie les notifications à conserver et celles à supprimer.
+//   const idsAConserver = new Set<number>();
   const notificationsAAnnuler: { id: number }[] = [];
   const tachesDejaConservees = new Set<string>();
 
-  // Comparaison des notifications existantes avec Firestore
   for (const notification of rappelsExistants) {
     const taskId = notification.extra?.taskId;
-
     const rappelAttendu = rappelsAttendus.get(taskId);
 
     const dateProgramme = notification.schedule?.at;
-
     const timestampProgramme =
-      dateProgramme instanceof Date
-        ? dateProgramme.getTime()
-        : NaN;
+      dateProgramme instanceof Date ? dateProgramme.getTime() : NaN;
 
     const dateAttendue = rappelAttendu?.date.getTime();
 
     const dateIdentique =
-      dateAttendue !== undefined &&
-      timestampProgramme === dateAttendue;
+      dateAttendue !== undefined && timestampProgramme === dateAttendue;
 
-    if (
-      rappelAttendu &&
-      dateIdentique &&
-      !tachesDejaConservees.has(taskId)
-    ) {
-      // Le rappel est déjà correctement programmé
+    // On conserve une seule notification si elle correspond exactement.
+    if (rappelAttendu && dateIdentique && !tachesDejaConservees.has(taskId)) {
+    //   idsAConserver.add(notification.id);
       tachesDejaConservees.add(taskId);
     } else {
-      // Rappel inutile, modifié ou en doublon
-      notificationsAAnnuler.push({
-        id: notification.id,
-      });
+      notificationsAAnnuler.push({ id: notification.id });
     }
   }
 
-  // Annulation des anciens rappels inutiles
+  // Supprime les rappels devenus inutiles ou modifiés.
   if (notificationsAAnnuler.length > 0) {
     await LocalNotifications.cancel({
       notifications: notificationsAAnnuler,
     });
   }
 
-  // Programmation des rappels manquants
+  // Programme uniquement les rappels manquants.
   for (const [taskId, rappel] of rappelsAttendus) {
-    if (tachesDejaConservees.has(taskId)) {
-      continue;
-    }
+    if (tachesDejaConservees.has(taskId)) continue;
 
     await programmerRappelTache(
       userId,

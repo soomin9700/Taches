@@ -11,6 +11,12 @@ export interface Projet {
   date_creation?: Timestamp | null;
 }
 
+export interface RappelTache {
+  actif: boolean;
+  date: string | null;
+  heure: string | null;
+}
+
 export interface Tache {
   id: string;
   projet_id: string | null;
@@ -24,6 +30,7 @@ export interface Tache {
   statut: StatutTache;
   fichiers?: FichierJoint[] | null;
   date_creation?: Timestamp | null;
+  rappel?: RappelTache | null;
 }
 
 export interface FichierJoint {

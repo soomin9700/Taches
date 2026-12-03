@@ -4,9 +4,11 @@ import {
   inject,
   type InjectionKey,
   type ComputedRef,
+  watch,
 } from "vue";
 import { stockageService } from "@/services/stockage";
 import type { Projet, Tache } from "@/types/taches";
+import { reconcilierRappelsTaches } from "@/services/notificationScheduler";
 
 export interface TachesStore {
   projets: Projet[];
@@ -102,6 +104,34 @@ export function useTaches(userId: string): TachesStore {
     };
   };
 
+  // Synchronisation automatique des rappels locaux.
+  let reconciliationEnCours: Promise<void> = Promise.resolve();
+
+  const arreterSurveillanceRappels = watch(
+    taches,
+    (nouvellesTaches) => {
+      // Copie du snapshot reçu de Firestore.
+      const snapshot = [...nouvellesTaches];
+
+      // Les synchronisations sont exécutées dans l'ordre.
+      reconciliationEnCours = reconciliationEnCours
+        .then(() =>
+          reconcilierRappelsTaches(
+            userId,
+            snapshot,
+            (tache) => getAvancement(tache) >= 100,
+          ),
+        )
+        .catch((erreur) => {
+          console.error(
+            "Erreur pendant la synchronisation des rappels :",
+            erreur,
+          );
+        });
+    },
+    { immediate: true },
+  );
+
   const ajouterTache = async (
     payload: Omit<Tache, "id" | "date_creation">,
   ): Promise<string> => {
@@ -113,7 +143,11 @@ export function useTaches(userId: string): TachesStore {
       );
     }
 
-    if ( payload.date_debut && payload.date_fin && payload.date_debut > payload.date_fin ) {
+    if (
+      payload.date_debut &&
+      payload.date_fin &&
+      payload.date_debut > payload.date_fin
+    ) {
       throw new Error(
         "La date de début ne peut pas être supérieure à la date de fin.",
       );
@@ -183,6 +217,8 @@ export function useTaches(userId: string): TachesStore {
   const nettoyer = () => {
     unsubProjets();
     unsubTaches();
+    arreterSurveillanceRappels();
+
     if (intervalId) clearInterval(intervalId);
   };
   return {

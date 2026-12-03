@@ -263,9 +263,9 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
         >
           <span class="titre">{{ tache.titre }}</span>
           <span class="meta">
-            <!-- <span v-if="!estFeuille" class="puce">
+            <span v-if="!estFeuille" class="puce">
               {{ enfants.length }} sous-tâche{{ enfants.length > 1 ? "s" : "" }}
-            </span> -->
+            </span>
             <span :class="{ depasse }">
               {{ formatDuree(tempsPasse) }} sur {{ formatDuree(dureeEstimee) }}
             </span>
@@ -382,8 +382,6 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
           />
           <button type="submit" class="btn btn-principal">Ajouter</button>
         </form>
-
-        <!-- Composant des pièces jointes -->
       </div>
     </article>
 
