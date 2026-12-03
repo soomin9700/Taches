@@ -4,29 +4,48 @@
  * <ion-button color="primary">, <ion-badge color="secondary">...
  */
 :root {
-  --ion-color-primary: #222e76;
-  --ion-color-primary-rgb: 34, 46, 118;
+  --ion-color-primary: #6678e8;
+  --ion-color-primary-rgb: 102, 120, 232;
   --ion-color-primary-contrast: #ffffff;
-  --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #1e2868;
-  --ion-color-primary-tint: #384384;
+  --ion-color-primary-shade: #5a69cc;
+  --ion-color-primary-tint: #7587eb;
 
-  --ion-color-secondary: #76b729;
-  --ion-color-secondary-rgb: 118, 183, 41;
-  --ion-color-secondary-contrast: #000000;
-  --ion-color-secondary-contrast-rgb: 0, 0, 0;
-  --ion-color-secondary-shade: #68a124;
-  --ion-color-secondary-tint: #84be3e;
+  --ion-background-color: #f3f4f8;
+  --ion-text-color: #111827;
+  --fond-carte: #ffffff;
+  --text-principal: #111827;
+  --text-doux: #8b94a3;
+  --bordure: #e8eaf0;
+  --cercle: #8995a8;
+  --accent-violet: #7b86dc;
+  --accent-vert: #35aa75;
 }
 
-/* En mode sombre, le bleu marine est trop foncé : on l'éclaircit */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ion-color-primary: #8f9bea;
-    --ion-color-primary-rgb: 143, 155, 234;
-    --ion-color-primary-contrast: #000000;
-    --ion-color-primary-contrast-rgb: 0, 0, 0;
-    --ion-color-primary-shade: #7e88ce;
-    --ion-color-primary-tint: #9aa5ec;
-  }
+/* Application toujours en thème clair */
+
+html,
+body,
+ion-app,
+ion-page,
+ion-content {
+  background: var(--ion-background-color);
+}
+
+ion-header,
+ion-toolbar {
+  --background: var(--ion-background-color);
+  --color: var(--text-principal);
+}
+
+ion-tab-bar {
+  display: flex;
+}
+
+ion-fab {
+  bottom: calc(82px + env(safe-area-inset-bottom));
+}
+
+ion-fab-button {
+  --background: var(--text-principal);
+  --color: var(--fond-carte);
 }

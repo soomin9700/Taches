@@ -36,6 +36,7 @@ export const stockageService = {
         id: d.id,
         nom: d.data().nom ?? '',
         est_archive: Boolean(d.data().est_archive),
+        fichiers: Array.isArray(d.data().fichiers) ? d.data().fichiers : [],
         date_creation: d.data().date_creation ?? null,
       }));
       onChange(liste);
@@ -59,6 +60,8 @@ export const stockageService = {
           avancement: Number(data.avancement) || 0,
           statut: data.statut ?? 'A_FAIRE',
           date_creation: data.date_creation ?? null,
+          rappel: data.rappel ?? null,
+          fichiers: Array.isArray(data.fichiers) ? data.fichiers : [],
         };
       });
       onChange(liste);
@@ -70,6 +73,7 @@ export const stockageService = {
     const ref = await addDoc(projetsCol(userId), {
       nom,
       est_archive: false,
+      fichiers: [],
       date_creation: serverTimestamp(),
     });
     return ref.id;
@@ -87,6 +91,8 @@ export const stockageService = {
     const ref = await addDoc(tachesCol(userId), {
       ...payload,
       date_creation: serverTimestamp(),
+      rappel: payload.rappel ?? null,
+      fichiers: payload.fichiers ?? [],
     });
     return ref.id;
   },
@@ -125,5 +131,9 @@ export const stockageService = {
     }
     batch.delete(doc(db, 'users', userId, 'projets', projetId));
     await batch.commit();
+  },
+
+  async modifierProjet(userId: string, projetId: string, champs: Partial<Projet>): Promise<void> {
+    await updateDoc(doc(db, 'users', userId, 'projets', projetId), champs);
   },
 };

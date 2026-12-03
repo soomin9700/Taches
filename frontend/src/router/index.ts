@@ -4,20 +4,24 @@ import TabsPage from '@/views/TabsPage.vue';
 
 const routes: RouteRecordRaw[] = [
   {
-    path: '/',
-    redirect: '/tabs/projets',
+    path: "/",
+    redirect: "/tabs/taches",
   },
   {
     path: '/tabs',
     component: TabsPage,
     children: [
       {
-        path: '',
-        redirect: '/tabs/projets',
+        path: "",
+        redirect: "/tabs/taches",
       },
       {
-        path: 'projets',
-        component: () => import('@/views/ProjetPage.vue'),
+        path: "taches",
+        component: () => import("@/views/ProjetPage.vue"),
+      },
+      {
+        path: "projets",
+        component: () => import("@/views/ProjetsListePage.vue"),
       },
       {
         path: 'projets/:id',

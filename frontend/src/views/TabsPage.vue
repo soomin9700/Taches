@@ -3,8 +3,11 @@
     <ion-tabs>
       <ion-router-outlet />
 
-
-      <ion-tab-bar slot="bottom">
+      <ion-tab-bar slot="bottom" class="barre-tabs">
+        <ion-tab-button tab="taches" href="/tabs/taches">
+          <ion-icon :icon="checkmarkCircleOutline" />
+          <ion-label>Tâches</ion-label>
+        </ion-tab-button>
 
         <ion-tab-button tab="projets" href="/tabs/projets">
           <ion-icon :icon="folderOutline" />
@@ -24,15 +27,27 @@ import {
   IonTabButton,
   IonIcon,
   IonLabel,
-  IonBadge
-} from '@ionic/vue';
-import {
-  restaurantOutline,
-  cartOutline,
-  receiptOutline,
-  folderOutline,
-} from 'ionicons/icons';
-
-
-
+} from "@ionic/vue";
+import { checkmarkCircleOutline, folderOutline } from "ionicons/icons";
 </script>
+
+<style scoped>
+.barre-tabs {
+  height: 68px;
+  padding-bottom: env(safe-area-inset-bottom);
+  --background: var(--fond-carte);
+  --border: 1px solid var(--bordure);
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+}
+
+ion-tab-button {
+  --color: var(--text-doux);
+  --color-selected: var(--accent-violet);
+  font-size: 0.72rem;
+}
+
+ion-tab-button ion-icon {
+  width: 21px;
+  height: 21px;
+}
+</style>

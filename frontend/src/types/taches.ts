@@ -7,21 +7,30 @@ export interface Projet {
   id: string;
   nom: string;
   est_archive: boolean;
+  fichiers?: FichierJoint[] | null;
   date_creation?: Timestamp | null;
 }
 
 export interface Tache {
   id: string;
   projet_id: string | null;
-  parent_id: string | null; 
+  parent_id: string | null;
   titre: string;
-  date_debut: string | null; 
-  date_fin: string | null;   
+  date_debut: string | null;
+  date_fin: string | null;
   duree_estimee_min: number;
   temps_passe_min: number;
-  avancement: number;      
+  avancement: number;
   statut: StatutTache;
+  fichiers?: FichierJoint[] | null;
   date_creation?: Timestamp | null;
+}
+
+export interface FichierJoint {
+  id: string;
+  nom: string;
+  type_mime: string;
+  contenu: number[];
 }
 
 export type NouvelleTachePayload = Omit<Tache, 'id' | 'date_creation'>;
@@ -67,6 +76,7 @@ export interface ProjetsStore {
   renommerProjet: (projetId: string, nom: string) => Promise<void>;
   archiverProjet: (projetId: string, estArchive: boolean) => Promise<void>;
   supprimerProjet: (projetId: string) => Promise<void>;
+  modifierProjet: (projetId: string, champs: Partial<Projet>) => Promise<void>;
   getStatsProjet: (projetId: string) => StatsProjet;
   nettoyer: () => void;
 }

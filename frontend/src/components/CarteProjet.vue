@@ -16,10 +16,66 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <article class="carte-projet" @click="emit('selectionner', projet.id)">
-    <div class="carte-haut">
-      <span class="nom-projet">{{ projet.nom }}</span>
-      <span class="pourcent">{{ stats.avancement }}%</span>
+  <article class="card">
+    <header class="card-haut">
+      <h3 class="titre">
+        <button
+          type="button"
+          class="titre-lien"
+          :title="projet.nom"
+          @click="emit('selectionner', projet.id)"
+        >
+          {{ projet.nom }}
+        </button>
+      </h3>
+      <div class="actions">
+        <button
+          type="button"
+          class="icone "
+          :aria-label="`Archiver ${projet.nom}`"
+          @click="emit('archiver', projet.id)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4" /></svg>
+        </button>
+        <button
+          type="button"
+          class="icone icone-danger"
+          :aria-label="`Supprimer ${projet.nom}`"
+          @click="emit('supprimer', projet.id)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="card-corps">
+      <!-- Anneau en CSS pur (conic-gradient) -->
+      <div
+        class="anneau"
+        role="progressbar"
+        :aria-valuenow="avancement"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-label="`Avancement de ${projet.nom}`"
+        :style="{ '--p': avancement }"
+      >
+        <span class="anneau-texte">{{ avancement }}%</span>
+      </div>
+
+      <dl class="chiffres">
+        <div class="chiffre">
+          <dt>Tâches</dt>
+          <dd>{{ stats.nbTachesRacines }}</dd>
+        </div>
+        <!-- <div class="chiffre">
+          <dt> passé</dt>
+          <dd>{{ formatDuree(stats.tempsPasse) }}</dd>
+        </div>
+        <div class="chiffre">
+          <dt>{{ depasse ? 'Dépassement' : 'Restant' }}</dt>
+          <dd :class="{ depasse }">{{ formatDuree(Math.abs(tempsRestant)) }}</dd>
+        </div> -->
+      </dl>
     </div>
 
     <div class="barre-fond">

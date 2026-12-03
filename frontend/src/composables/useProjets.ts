@@ -41,6 +41,10 @@ export function useProjets(
     await stockageService.supprimerProjet(userId, projetId, idsLies);
   };
 
+  const modifierProjet = async (projetId: string, champs: Partial<Projet>): Promise<void> => {
+    await stockageService.modifierProjet(userId, projetId, champs);
+  };
+
   const getStatsProjet = (projetId: string): StatsProjet => {
     const racines = taches.value.filter(
       (t) => t.parent_id === null && t.projet_id === projetId
@@ -107,6 +111,7 @@ export function useProjets(
     renommerProjet,
     archiverProjet,
     supprimerProjet,
+    modifierProjet,
     getStatsProjet,
     nettoyer,
   };

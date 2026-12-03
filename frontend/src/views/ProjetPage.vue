@@ -11,96 +11,71 @@ import {
   IonItem,
   IonToast,
 } from "@ionic/vue";
+import { add, todayOutline, timeOutline, checkmarkCircleOutline } from "ionicons/icons";
 import { signInWithPopup, signInAnonymously, signOut } from "firebase/auth";
 import { auth, googleProvider } from "@/services/firebase";
 import { useProjetsInjecte } from "@/composables/useProjets";
 import { useTachesInjecte } from "@/composables/useTaches";
-import CarteProjet from "@/components/CarteProjet.vue";
-import { statsParDefaut } from "@/types/taches";
 import { useRouter } from "vue-router";
-import {
-  activerNotifications,
-  activerNotificationsAndroid,
-  enregistrerTokenUtilisateur,
-  ecouterNotifications,
-} from "@/services/notifications";
-import { Capacitor } from "@capacitor/core";
+import { ecouterNotifications } from "@/services/notifications";
 
 const router = useRouter();
 const projetsStoreRef = useProjetsInjecte();
 const tachesStoreRef = useTachesInjecte();
 
-const projetActifId = ref<string | null>(null);
 const nouveauProjetNom = ref("");
-
-const chargementTestAuth = ref(false);
-const resultatTestAuth = ref("");
-
-const chargementTestFirestore = ref(false);
-const resultatTestFirestore = ref("");
-
-const chargementNotifications = ref(false);
-const messageNotifications = ref("");
-const erreurNotifications = ref("");
-
-const chargementTestNotification = ref(false);
-const resultatTestNotification = ref("");
-
-const activerMesNotifications = async () => {
-  chargementNotifications.value = true;
-  messageNotifications.value = "";
-  erreurNotifications.value = "";
-
-  try {
-    const user = auth.currentUser;
-
-    if (!user) {
-      throw new Error("Vous devez être connecté.");
-    }
-
-    // const token = await activerNotifications();
-    const plateforme = Capacitor.isNativePlatform() ? "android" : "web";
-
-    const token =
-      plateforme === "android"
-        ? await activerNotificationsAndroid()
-        : await activerNotifications();
-
-    if (!token) {
-      messageNotifications.value = "Vous avez refusé les notifications.";
-      return;
-    }
-
-    console.log("UID utilisateur :", user.uid);
-    console.log("Enregistrement du token FCM...");
-
-    await enregistrerTokenUtilisateur(user.uid, token, plateforme);
-
-    console.log("Token FCM enregistré dans Firestore !");
-
-    messageNotifications.value = "Notifications activées avec succès !";
-  } catch (error) {
-    console.error("Erreur notifications :", error);
-
-    erreurNotifications.value =
-      error instanceof Error
-        ? error.message
-        : "Impossible d’activer les notifications.";
-  } finally {
-    chargementNotifications.value = false;
-  }
-};
+const formulaireOuvert = ref(false);
+const champNom = ref<InstanceType<typeof IonInput> | null>(null);
 
 const estConnecte = computed(() =>
   Boolean(projetsStoreRef.value && tachesStoreRef.value),
 );
 
-const projetsVisibles = computed(() => {
-  return projetsStoreRef.value?.projetsActifs ?? [];
-});
+const toutesLesTaches = computed(() => tachesStoreRef.value?.taches ?? []);
+const aujourdHui = computed(() => new Date().toISOString().slice(0, 10));
 
-const ouvrirProjet = (projetId: string) => {
-  router.push(`/tabs/projets/${projetId}`);
+const avancementTache = (tache: (typeof toutesLesTaches.value)[number]) =>
+  tachesStoreRef.value?.getAvancement(tache) ?? tache.avancement ?? 0;
+
+const progressionStyle = (tache: (typeof toutesLesTaches.value)[number]) => {
+  const valeur = Math.min(100, Math.max(0, avancementTache(tache)));
+  return { "--progression": `${valeur * 3.6}deg`, "--pourcentage": `${valeur}%` };
+};
+
+const tachesAujourdHui = computed(() => toutesLesTaches.value.filter((tache) =>
+  tache.parent_id === null && avancementTache(tache) < 100 &&
+  tache.date_debut === aujourdHui.value
+));
+
+const tachesASvenir = computed(() => toutesLesTaches.value.filter((tache) =>
+  tache.parent_id === null && avancementTache(tache) < 100 &&
+  tache.date_debut !== null && tache.date_debut > aujourdHui.value
+));
+
+const tachesTerminees = computed(() => toutesLesTaches.value.filter((tache) =>
+  tache.parent_id === null && avancementTache(tache) >= 100
+));
+
+const nombreTotalActives = computed(() =>
+  tachesAujourdHui.value.length + tachesASvenir.value.length,
+);
+
+const ouvrirFormulaire = () => {
+  nouveauProjetNom.value = "";
+  formulaireOuvert.value = true;
+};
+
+const fermerFormulaire = () => {
+  formulaireOuvert.value = false;
+};
+
+const focusChampNom = async () => {
+  await nextTick();
+  try {
+    await champNom.value?.$el.setFocus();
+  } catch {
+    // Le focus automatique est facultatif.
+  }
 };
 
 const creerProjet = async () => {
@@ -108,27 +83,12 @@ const creerProjet = async () => {
   if (!pStore || !nouveauProjetNom.value.trim()) return;
   const id = await pStore.ajouterProjet(nouveauProjetNom.value.trim());
   nouveauProjetNom.value = "";
-  if (id) {
-    projetActifId.value = id;
-  }
+  formulaireOuvert.value = false;
+  if (id) router.push(`/tabs/projets/${id}`);
 };
 
-const archiverProjet = async (projetId: string) => {
-  const pStore = projetsStoreRef.value;
-  if (!pStore) return;
-  await pStore.archiverProjet(projetId, true);
-  if (projetActifId.value === projetId) {
-    projetActifId.value = null;
-  }
-};
-
-const supprimerProjet = async (projetId: string) => {
-  const pStore = projetsStoreRef.value;
-  if (!pStore) return;
-  await pStore.supprimerProjet(projetId);
-  if (projetActifId.value === projetId) {
-    projetActifId.value = null;
-  }
+const ouvrirTache = (tache: { projet_id: string | null }) => {
+  if (tache.projet_id) router.push(`/tabs/projets/${tache.projet_id}`);
 };
 
 const testerAuthentificationBackend = async () => {
@@ -279,57 +239,40 @@ const testerEnvoiNotification = async () => {
 const toastOuvert = ref(false);
 const titreNotification = ref("");
 const corpsNotification = ref("");
-
 let arreterEcouteNotifications: (() => void) | undefined;
-let composantDemonte = false;
 
 onMounted(async () => {
   try {
     arreterEcouteNotifications = await ecouterNotifications((payload) => {
-      console.log("Notification reçue au premier plan :", payload);
-
-      titreNotification.value = payload.notification?.title || "Gargote Mobile";
-
-      corpsNotification.value =
-        payload.notification?.body || "Nouvelle notification reçue.";
-
+      titreNotification.value = payload.notification?.title || "Mes tâches";
+      corpsNotification.value = payload.notification?.body || "Nouvelle notification reçue.";
       toastOuvert.value = true;
     });
-
-    // Éviter de conserver un écouteur si la page a déjà été quittée.
-    if (composantDemonte) {
-      arreterEcouteNotifications();
-    }
   } catch (error) {
     console.error("Erreur écoute notifications :", error);
   }
 });
 
-onUnmounted(() => {
-  composantDemonte = true;
-  arreterEcouteNotifications?.();
-});
+onUnmounted(() => arreterEcouteNotifications?.());
 </script>
 
 <template>
   <ion-page>
-    <ion-header>
+    <ion-header class="entete-transparent">
       <ion-toolbar>
-        <ion-title>Mes Projets</ion-title>
-        <ion-button
-          v-if="estConnecte"
-          slot="end"
-          fill="clear"
-          size="small"
-          @click="signOut(auth)"
-        >
-          Déconnexion
-        </ion-button>
+        <div class="titre-page">
+          <ion-title>My Tasks</ion-title>
+          <p>{{ nombreTotalActives }} active tasks</p>
+        </div>
+        <ion-buttons slot="end">
+          <ion-button v-if="estConnecte" fill="clear" size="small" @click="signOut(auth)">
+            Déconnexion
+          </ion-button>
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
-    <ion-content class="ion-padding">
-      <!-- 1. Si non connecté, afficher les boutons de connexion -->
+    <ion-content :fullscreen="true" class="contenu-taches">
       <ion-toast
         :is-open="toastOuvert"
         :header="titreNotification"
@@ -338,125 +281,343 @@ onUnmounted(() => {
         position="top"
         @didDismiss="toastOuvert = false"
       />
+
       <div v-if="!estConnecte" class="bloc-connexion">
         <p>Connecte-toi pour gérer tes projets et tâches :</p>
-        <ion-button
-          expand="block"
-          @click="signInWithPopup(auth, googleProvider)"
-        >
+        <ion-button expand="block" @click="signInWithPopup(auth, googleProvider)">
           Continuer avec Google
         </ion-button>
-        <ion-button
-          expand="block"
-          fill="outline"
-          @click="signInAnonymously(auth)"
-        >
+        <ion-button expand="block" fill="outline" @click="signInAnonymously(auth)">
           Mode invité (Anonyme)
         </ion-button>
       </div>
 
-      <template v-else>
-        <div class="bloc-notifications">
-          <ion-button
-            expand="block"
-            fill="outline"
-            :disabled="chargementTestAuth"
-            @click="testerAuthentificationBackend"
+      <main v-else class="tableau-taches">
+        <section class="resume">
+          <article class="resume-item">
+            <ion-icon :icon="todayOutline" />
+            <span>Total</span>
+            <strong>{{ nombreTotalActives }}</strong>
+          </article>
+          <article class="resume-item">
+            <ion-icon :icon="timeOutline" />
+            <span>Upcoming</span>
+            <strong>{{ tachesASvenir.length }}</strong>
+          </article>
+          <article class="resume-item">
+            <ion-icon :icon="checkmarkCircleOutline" />
+            <span>Done</span>
+            <strong>{{ tachesTerminees.length }}</strong>
+          </article>
+        </section>
+
+        <section class="groupe">
+          <h2>Today</h2>
+          <article
+            v-for="tache in tachesAujourdHui"
+            :key="tache.id"
+            class="ligne-tache"
+            @click="ouvrirTache(tache)"
           >
-            {{
-              chargementTestAuth
-                ? "Vérification..."
-                : "Tester authentification Backend"
-            }}
-          </ion-button>
-          <ion-button
-            expand="block"
-            fill="outline"
-            :disabled="chargementTestFirestore"
-            @click="testerLectureFirestore"
+            <div class="indicateur-avancement" :style="progressionStyle(tache)">
+              <div class="pourcentage">{{ Math.round(avancementTache(tache)) }}%</div>
+            </div>
+            <div class="texte-tache">
+              <strong>{{ tache.titre }}</strong>
+              <span>Today</span>
+            </div>
+            <span class="point"></span>
+          </article>
+          <p v-if="!tachesAujourdHui.length" class="aucune-tache">No tasks for today</p>
+        </section>
+
+        <section class="groupe">
+          <h2>Upcoming</h2>
+          <article
+            v-for="tache in tachesASvenir"
+            :key="tache.id"
+            class="ligne-tache"
+            @click="ouvrirTache(tache)"
           >
-            {{
-              chargementTestFirestore
-                ? "Lecture en cours..."
-                : "Tester lecture Firestore"
-            }}
-          </ion-button>
+            <span class="cocher" @click.stop="tachesStoreRef?.modifierTache(tache.id, { avancement: 100, statut: 'TERMINE' })"></span>
+            <div class="texte-tache">
+              <strong>{{ tache.titre }}</strong>
+              <span>{{ tache.date_debut }}</span>
+            </div>
+            <span class="point"></span>
+          </article>
+          <p v-if="!tachesASvenir.length" class="aucune-tache">No upcoming tasks</p>
+        </section>
 
-          <ion-button
-            expand="block"
-            color="success"
-            :disabled="chargementTestNotification"
-            @click="testerEnvoiNotification"
+        <section v-if="tachesTerminees.length" class="groupe groupe-termine">
+          <h2>Completed</h2>
+          <article
+            v-for="tache in tachesTerminees"
+            :key="tache.id"
+            class="ligne-tache"
+            @click="ouvrirTache(tache)"
           >
-            {{
-              chargementTestNotification
-                ? "Envoi en cours..."
-                : "Tester envoi notification FCM"
-            }}
-          </ion-button>
+            <span class="cocher termine"></span>
+            <div class="texte-tache">
+              <strong>{{ tache.titre }}</strong>
+              <span>Completed</span>
+            </div>
+          </article>
+        </section>
+      </main>
 
-          <p v-if="resultatTestNotification">
-            {{ resultatTestNotification }}
-          </p>
+      <ion-fab v-if="estConnecte" slot="fixed" vertical="bottom" horizontal="end">
+        <ion-fab-button aria-label="Ajouter un projet" @click="ouvrirFormulaire">
+          <ion-icon :icon="add" />
+        </ion-fab-button>
+      </ion-fab>
 
-          <p v-if="resultatTestFirestore">
-            {{ resultatTestFirestore }}
-          </p>
-
-          <p v-if="resultatTestAuth">
-            {{ resultatTestAuth }}
-          </p>
-          <ion-button
-            expand="block"
-            :disabled="chargementNotifications"
-            @click="activerMesNotifications"
-          >
-            {{
-              chargementNotifications
-                ? "Activation en cours..."
-                : "Activer les notifications"
-            }}
-          </ion-button>
-
-          <p v-if="messageNotifications">
-            {{ messageNotifications }}
-          </p>
-
-          <p v-if="erreurNotifications" class="erreur">
-            {{ erreurNotifications }}
-          </p>
-        </div>
-        <form class="form-nouveau-projet" @submit.prevent="creerProjet">
-          <ion-item>
+      <ion-modal
+        :is-open="formulaireOuvert"
+        :initial-breakpoint="0.4"
+        :breakpoints="[0, 0.4, 0.7]"
+        @didPresent="focusChampNom"
+        @didDismiss="fermerFormulaire"
+      >
+        <ion-header>
+          <ion-toolbar>
+            <ion-title>Nouveau projet</ion-title>
+            <ion-buttons slot="end">
+              <ion-button @click="fermerFormulaire">Annuler</ion-button>
+            </ion-buttons>
+          </ion-toolbar>
+        </ion-header>
+        <ion-content class="ion-padding">
+          <form class="form-nouveau-projet" @submit.prevent="creerProjet">
             <ion-input
+              ref="champNom"
               v-model="nouveauProjetNom"
-              placeholder="Nom du nouveau projet..."
+              label="Nom du projet"
+              label-placement="stacked"
+              fill="outline"
+              placeholder="Ex. Refonte du site"
               clear-input
+              :maxlength="80"
             />
-            <ion-button
-              slot="end"
-              type="submit"
-              :disabled="!nouveauProjetNom.trim()"
-            >
-              Créer
+            <ion-button class="bouton-creer" expand="block" type="submit" :disabled="!nouveauProjetNom.trim()">
+              Créer le projet
             </ion-button>
-          </ion-item>
-        </form>
-
-        <div class="liste-projets">
-          <CarteProjet
-            v-for="projet in projetsVisibles"
-            :key="projet.id"
-            :projet="projet"
-            :stats="
-              projetsStoreRef?.getStatsProjet(projet.id) ?? statsParDefaut
-            "
-            @selectionner="ouvrirProjet"
-            @archiver="archiverProjet"
-            @supprimer="supprimerProjet"
-          />
-        </div>
-      </template>
+          </form>
+        </ion-content>
+      </ion-modal>
     </ion-content>
   </ion-page>
 </template>
+
+<style scoped>
+.entete-transparent ion-toolbar {
+  --background: transparent;
+  --border-width: 0;
+  min-height: 78px;
+}
+
+.titre-page {
+  padding-left: 16px;
+}
+
+title,
+ion-title {
+  font-weight: 750;
+}
+
+.titre-page ion-title {
+  --color: var(--text-principal);
+  padding: 0;
+  font-size: 1.05rem;
+  text-align: left;
+}
+
+.titre-page p {
+  margin: 2px 0 0;
+  color: var(--text-doux);
+  font-size: 0.78rem;
+}
+
+.contenu-taches {
+  --padding-top: 8px;
+  --padding-bottom: 100px;
+}
+
+.tableau-taches {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.resume {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 4px 0 22px;
+}
+
+.resume-item {
+  min-width: 0;
+  height: 82px;
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+  background: var(--fond-carte);
+  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.06);
+}
+
+.resume-item ion-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-violet);
+}
+
+.resume-item:nth-child(3) ion-icon { color: var(--accent-vert); }
+.resume-item span { color: var(--text-doux); font-size: 0.72rem; }
+.resume-item strong { color: var(--text-principal); font-size: 1.08rem; }
+
+.groupe {
+  margin-bottom: 22px;
+}
+
+.groupe h2 {
+  margin: 0 0 10px;
+  color: var(--text-principal);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.ligne-tache {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  background: var(--fond-carte);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035);
+  cursor: pointer;
+}
+
+.indicateur-avancement {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--accent-violet) var(--pourcentage),
+    var(--ion-color-step-150, #e5e7eb) var(--pourcentage)
+  );
+  display: grid;
+  place-items: center;
+}
+
+.indicateur-avancement::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--fond-carte);
+}
+
+.pourcentage {
+  position: relative;
+  z-index: 1;
+  color: var(--text-principal);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cocher {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  border: 1.5px solid var(--cercle);
+  border-radius: 50%;
+}
+
+.cocher.termine {
+  border-color: var(--accent-vert);
+  background: var(--accent-vert);
+  box-shadow: inset 0 0 0 4px var(--fond-carte);
+}
+
+.texte-tache {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.texte-tache strong {
+  overflow: hidden;
+  color: var(--text-principal);
+  font-size: 0.88rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.texte-tache span {
+  color: var(--text-doux);
+  font-size: 0.72rem;
+}
+
+.point {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  border-radius: 50%;
+  background: #ff7b67;
+}
+
+.groupe:nth-of-type(3) .point { background: #8fa9ff; }
+.aucune-tache {
+  margin: 0;
+  padding: 12px;
+  color: var(--text-doux);
+  text-align: center;
+  font-size: 0.78rem;
+}
+
+.groupe-termine .texte-tache strong {
+  color: var(--text-doux);
+  text-decoration: line-through;
+}
+
+.bloc-connexion,
+.form-nouveau-projet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 440px;
+  margin: 24px auto;
+}
+
+ion-fab {
+  bottom: 82px;
+  right: 18px;
+}
+
+ion-fab-button {
+  --background: #ffffff;
+  --color: #111827;
+  --box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
+}
+
+@media (min-width: 700px) {
+  .tableau-taches { padding: 0 28px; }
+  .resume { gap: 12px; }
+  .ligne-tache { min-height: 74px; }
+}
+</style>
