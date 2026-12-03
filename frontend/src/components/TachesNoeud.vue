@@ -11,7 +11,8 @@ const props = defineProps<{
 
 const store = useTachesInjecte();
 
-const ouvert = ref(true);
+const ouvert = ref(true); // sous-tâches visibles
+const detailsOuverts = ref(false); // panneau d'actions de cette tâche
 const ajoutVisible = ref(false);
 const nouveauTitre = ref('');
 const nouvelleDuree = ref(30);
@@ -30,6 +31,8 @@ const plageDates = computed(() =>
   }
 );
 const chronoEnCours = computed(() => store.value?.chronoActifId === props.tache.id);
+const termine = computed(() => avancement.value === 100);
+const depasse = computed(() => dureeEstimee.value > 0 && tempsPasse.value > dureeEstimee.value);
 
 const soumettreEnfant = async () => {
   if (!nouveauTitre.value.trim()) return;
@@ -76,73 +79,109 @@ const ajouterTempsRapide = async (minutes: number) => {
 </script>
 
 <template>
-  <div class="noeud" :style="{ marginLeft: (niveau || 0) > 0 ? '20px' : '0' }">
-    <div class="carte-tache" :class="{ termine: avancement === 100 }">
-      <div class="ligne-haut">
-        <div class="titre-bloc">
-          <button v-if="!estFeuille" class="btn-icone" @click="ouvert = !ouvert">
-            {{ ouvert ? '−' : '+' }}
+  <div class="noeud">
+    <article class="tache" :class="{ termine, 'en-cours': chronoEnCours }">
+      <!-- Ligne principale : coche ou chevron, titre + infos, pourcentage -->
+      <div class="ligne">
+        <button
+          v-if="!estFeuille"
+          type="button"
+          class="chevron"
+          :class="{ ferme: !ouvert }"
+          :aria-label="ouvert ? 'Replier les sous-tâches' : 'Déplier les sous-tâches'"
+          :aria-expanded="ouvert"
+          @click="ouvert = !ouvert"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        <input
+          v-else
+          type="checkbox"
+          class="coche"
+          :aria-label="`Terminer ${tache.titre}`"
+          :checked="termine"
+          @change="changerAvancementManuel(termine ? 0 : 100)"
+        />
+
+        <!-- Appuyer sur le titre déplie les actions -->
+        <button
+          type="button"
+          class="zone"
+          :aria-expanded="detailsOuverts"
+          @click="detailsOuverts = !detailsOuverts"
+        >
+          <span class="titre">{{ tache.titre }}</span>
+          <span class="meta">
+            <span v-if="!estFeuille" class="puce">
+              {{ enfants.length }} sous-tâche{{ enfants.length > 1 ? 's' : '' }}
+            </span>
+            <span :class="{ depasse }">
+              {{ formatDuree(tempsPasse) }} sur {{ formatDuree(dureeEstimee) }}
+            </span>
+            <span v-if="plageDates.debut || plageDates.fin">
+              {{ plageDates.debut || '…' }} à {{ plageDates.fin || '…' }}
+            </span>
+          </span>
+        </button>
+
+        <span class="pct">{{ avancement }}%</span>
+      </div>
+
+      <div class="piste">
+        <div class="remplissage" :style="{ width: avancement + '%' }" />
+      </div>
+
+      <!-- Panneau d'actions, visible seulement après un appui sur la tâche -->
+      <div v-if="detailsOuverts" class="details">
+        <div class="actions">
+          <template v-if="estFeuille">
+            <button
+              type="button"
+              class="btn"
+              :class="{ actif: chronoEnCours }"
+              @click="store?.basculerChrono(tache)"
+            >
+              {{ chronoEnCours ? `Pause (${formatChrono(store?.secondesChrono ?? 0)})` : 'Chrono' }}
+            </button>
+            <button type="button" class="btn" @click="ajouterTempsRapide(20)">+20 min</button>
+          </template>
+          <button type="button" class="btn" @click="ajoutVisible = !ajoutVisible">
+            {{ ajoutVisible ? 'Annuler' : '+ Sous-tâche' }}
           </button>
+          <button type="button" class="btn btn-danger" @click="store?.supprimerTache(tache.id)">
+            Supprimer
+          </button>
+        </div>
+
+        <label v-if="estFeuille" class="curseur">
+          <span class="curseur-label">Avancement</span>
           <input
-            v-else
-            type="checkbox"
-            :checked="avancement === 100"
-            @change="changerAvancementManuel(avancement === 100 ? 0 : 100)"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            :value="avancement"
+            @input="changerAvancementManuel(Number(($event.target as HTMLInputElement).value))"
           />
-          <span class="titre" :class="{ barre: avancement === 100 }">{{ tache.titre }}</span>
-          <span v-if="!estFeuille" class="badge">Groupe</span>
-        </div>
+        </label>
 
-        <div class="meta-droite">
-          <span v-if="plageDates.debut || plageDates.fin" class="dates">
-            {{ plageDates.debut || '...' }} → {{ plageDates.fin || '...' }}
-          </span>
-          <span class="temps">
-            {{ formatDuree(tempsPasse) }} / {{ formatDuree(dureeEstimee) }}
-          </span>
-          <span class="pourcent">{{ avancement }}%</span>
-        </div>
+        <form v-if="ajoutVisible" class="form-enfant" @submit.prevent="soumettreEnfant">
+          <input
+            v-model="nouveauTitre"
+            type="text"
+            class="champ champ-titre"
+            placeholder="Titre de la sous-tâche"
+            required
+          />
+          <input v-model.number="nouvelleDuree" type="number" min="0" class="champ champ-court" placeholder="Min" />
+          <input v-model="nouvelleDebut" type="date" class="champ" title="Date début" />
+          <input v-model="nouvelleFin" type="date" class="champ" title="Date fin" />
+          <button type="submit" class="btn btn-principal">Ajouter</button>
+        </form>
       </div>
+    </article>
 
-      <div class="barre-fond">
-        <div class="barre-remplissage" :style="{ width: avancement + '%' }"></div>
-      </div>
-
-      <div class="actions-bas">
-        <template v-if="estFeuille">
-          <button
-            class="btn-action"
-            :class="{ actif: chronoEnCours }"
-            @click="store?.basculerChrono(tache)"
-          >
-            {{ chronoEnCours ? `Pause (${formatChrono(store?.secondesChrono ?? 0)})` : 'Chrono' }}
-          </button>
-          <button class="btn-action" @click="ajouterTempsRapide(20)">+20m</button>
-          <label class="curseur-label">
-            <input  
-              type="range"
-              min="0"
-              max="100"
-              step="5"
-              :value="avancement"
-              @input="changerAvancementManuel(Number(($event.target as HTMLInputElement).value))"
-            />
-          </label>
-        </template>
-
-        <button class="btn-action" @click="ajoutVisible = !ajoutVisible">+ Sous-tâche</button>
-        <button class="btn-action danger" @click="store?.supprimerTache(tache.id)">Supprimer</button>
-      </div>
-
-      <form v-if="ajoutVisible" class="form-enfant" @submit.prevent="soumettreEnfant">
-        <input v-model="nouveauTitre" type="text" placeholder="Titre de la sous-tâche" required />
-        <input v-model.number="nouvelleDuree" type="number" min="0" placeholder="Min" class="input-court" />
-        <input v-model="nouvelleDebut" type="date" title="Date début" />
-        <input v-model="nouvelleFin" type="date" title="Date fin" />
-        <button type="submit" class="btn-primaire">Ajouter</button>
-      </form>
-    </div>
-
+    <!-- Sous-tâches : indentées avec un trait de liaison à gauche -->
     <div v-if="ouvert && enfants.length" class="enfants">
       <TachesNoeud
         v-for="enfant in enfants"
@@ -155,26 +194,123 @@ const ajouterTempsRapide = async (minutes: number) => {
 </template>
 
 <style scoped>
-.noeud { margin-top: 8px; }
-.carte-tache { border: 1px solid #d4d4d8; background: #ffffff; padding: 10px 12px; border-radius: 4px; }
-.carte-tache.termine { background: #fafafa; color: #71717a; }
-.ligne-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.titre-bloc { display: flex; align-items: center; gap: 8px; }
-.titre { font-weight: 500; font-size: 14px; color: #18181b; }
-.titre.barre { text-decoration: line-through; color: #71717a; }
-.badge { font-size: 11px; border: 1px solid #d4d4d8; padding: 1px 6px; color: #52525b; border-radius: 3px; }
-.meta-droite { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #52525b; font-variant-numeric: tabular-nums; }
-.pourcent { font-weight: 600; color: #18181b; min-width: 34px; text-align: right; }
-.barre-fond { height: 4px; background: #e4e4e7; margin: 8px 0; border-radius: 2px; overflow: hidden; }
-.barre-remplissage { height: 100%; background: #18181b; transition: width 0.2s; }
-.actions-bas { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.btn-icone, .btn-action { border: 1px solid #d4d4d8; background: #ffffff; color: #27272a; font-size: 12px; padding: 3px 8px; border-radius: 3px; cursor: pointer; }
-.btn-action:hover { background: #f4f4f5; }
-.btn-action.actif { background: #18181b; color: #ffffff; border-color: #18181b; }
-.btn-action.danger:hover { border-color: #18181b; }
-.form-enfant { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-.form-enfant input { border: 1px solid #d4d4d8; padding: 4px 8px; font-size: 13px; border-radius: 3px; }
-.input-court { width: 70px; }
-.btn-primaire { background: #18181b; color: #ffffff; border: none; padding: 5px 10px; font-size: 12px; border-radius: 3px; cursor: pointer; }
-.enfants { border-left: 1px solid #e4e4e7; padding-left: 4px; }
+.noeud {
+  --encre: #1c2b2d;
+  --encre-douce: #5f7476;
+  --accent: #0f766e;
+  --alerte: #c2410c;
+  margin-top: 8px;
+}
+
+/* Carte */
+.tache {
+  position: relative;
+  padding: 10px 12px 10px 14px;
+  background: #ffffff;
+  border: 1px solid #dde5e4;
+  border-radius: 10px;
+  color: var(--encre);
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+.tache:hover { border-color: #b5c6c4; }
+/* Liseré gauche : vert d'eau quand c'est terminé, orange quand le chrono tourne */
+.tache::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: transparent; }
+.tache.termine::before { background: var(--accent); }
+.tache.en-cours::before { background: var(--alerte); }
+.tache.termine .titre { color: var(--encre-douce); text-decoration: line-through; }
+
+/* Ligne principale */
+.ligne { display: flex; align-items: center; gap: 10px; }
+
+.coche { flex-shrink: 0; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+.chevron {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--encre-douce);
+  background: #eef3f2;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.chevron svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s ease; }
+.chevron.ferme svg { transform: rotate(-90deg); }
+
+.zone {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+}
+.zone:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+.titre { font-size: 0.95rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+
+.meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 0.74rem; color: var(--encre-douce); font-variant-numeric: tabular-nums; }
+.meta .depasse { color: var(--alerte); font-weight: 600; }
+.puce { padding: 0 6px; font-weight: 600; color: var(--accent); background: #e3f1ef; border-radius: 999px; }
+
+.pct { flex-shrink: 0; min-width: 38px; text-align: right; font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Barre fine d'avancement */
+.piste { height: 4px; margin-top: 8px; background: #e3ecea; border-radius: 2px; overflow: hidden; }
+.remplissage { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.25s ease; }
+
+/* Panneau d'actions */
+.details { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #eef3f2; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.btn {
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--encre);
+  background: #ffffff;
+  border: 1px solid #c9d6d4;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn:hover { background: #f1f5f4; }
+.btn.actif { color: #ffffff; background: var(--alerte); border-color: var(--alerte); }
+.btn-danger:hover { color: var(--alerte); background: #fdf0ec; border-color: #e9a68c; }
+.btn-principal { color: #ffffff; background: var(--accent); border-color: var(--accent); }
+.btn-principal:hover { background: #0c5f59; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.curseur { display: flex; align-items: center; gap: 10px; }
+.curseur-label { font-size: 0.76rem; color: var(--encre-douce); }
+.curseur input { flex: 1; accent-color: var(--accent); }
+
+/* Formulaire de sous-tâche */
+.form-enfant { display: flex; flex-wrap: wrap; gap: 6px; }
+.champ {
+  min-height: 34px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--encre);
+  background: #ffffff;
+  border: 1px solid #c9d6d4;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+.champ:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.champ-titre { flex: 1 1 100%; }
+.champ-court { width: 72px; }
+
+/* Sous-tâches */
+.enfants { margin: 0 0 0 12px; padding-left: 10px; border-left: 2px solid #e3ecea; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tache, .remplissage, .chevron svg { transition: none; }
+}
 </style>

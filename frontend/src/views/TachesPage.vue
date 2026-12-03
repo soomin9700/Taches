@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   IonPage,
@@ -10,8 +10,13 @@ import {
   IonButton,
   IonBackButton,
   IonButtons,
+  IonFab,
+  IonFabButton,
+  IonIcon,
+  IonModal,
 } from '@ionic/vue';
-import { signInWithPopup, signInAnonymously, signOut } from 'firebase/auth';
+import { add } from 'ionicons/icons';
+import { signInWithPopup, signInAnonymously, signOut, signInWithRedirect } from 'firebase/auth';
 import { auth, googleProvider } from '@/services/firebase';
 import { useProjetsInjecte } from '@/composables/useProjets';
 import { useTachesInjecte } from '@/composables/useTaches';
@@ -20,7 +25,6 @@ import TachesNoeud from '@/components/TachesNoeud.vue';
 
 const route = useRoute();
 const router = useRouter();
-
 
 const projetsStoreRef = useProjetsInjecte();
 const tachesStoreRef = useTachesInjecte();
@@ -32,6 +36,10 @@ const nouvelleTacheDuree = ref(60);
 const nouvelleTacheDebut = ref('');
 const nouvelleTacheFin = ref('');
 const erreurTache = ref('');
+
+// Formulaire d'ajout : n'est affiché qu'après un clic sur le bouton +
+const formulaireOuvert = ref(false);
+const champTitre = ref<HTMLInputElement | null>(null);
 
 const estConnecte = computed(
   () => Boolean(projetsStoreRef.value && tachesStoreRef.value)
@@ -56,6 +64,25 @@ const tachesRacinesProjet = computed(() => {
   );
 });
 
+const ouvrirFormulaire = () => {
+  nouvelleTacheTitre.value = '';
+  nouvelleTacheDuree.value = 60;
+  nouvelleTacheDebut.value = '';
+  nouvelleTacheFin.value = '';
+  erreurTache.value = '';
+  formulaireOuvert.value = true;
+};
+
+const fermerFormulaire = () => {
+  formulaireOuvert.value = false;
+};
+
+// Donne le focus au titre dès que la modale est affichée
+const focusTitre = async () => {
+  await nextTick();
+  champTitre.value?.focus();
+};
+
 const creerTacheRacine = async () => {
   const tStore = tachesStoreRef.value;
   if (!tStore || !projetId.value || !nouvelleTacheTitre.value.trim()) return;
@@ -63,7 +90,7 @@ const creerTacheRacine = async () => {
   erreurTache.value = '';
 
   try {
-      await tStore.ajouterTache({
+    await tStore.ajouterTache({
       projet_id: projetId.value,
       parent_id: null,
       titre: nouvelleTacheTitre.value.trim(),
@@ -78,14 +105,32 @@ const creerTacheRacine = async () => {
     nouvelleTacheTitre.value = '';
     nouvelleTacheDebut.value = '';
     nouvelleTacheFin.value = '';
+    // Succès : on referme la modale. En cas d'erreur, elle reste ouverte avec le message.
+    formulaireOuvert.value = false;
   } catch (error) {
     console.error('Erreur lors de la création de la tâche :', error);
-    erreurTache.value = error.message || 'Une erreur est survenue.';
+    erreurTache.value =
+      error instanceof Error ? error.message : 'Une erreur est survenue.';
   }
 };
 
 const retourProjets = () => {
   router.push('/tabs/projets');
+};
+
+const connexionGoogle = async () => {
+  try {
+    const resultat = await signInWithPopup(auth, googleProvider);
+
+    console.log('Connexion Google réussie !');
+    console.log('UID :', resultat.user.uid);
+    console.log('Email :', resultat.user.email);
+
+  } catch (error: any) {
+    console.error('Erreur de connexion Google :', error);
+    console.error('Code Firebase :', error.code);
+    console.error('Message :', error.message);
+  }
 };
 </script>
 
@@ -104,11 +149,10 @@ const retourProjets = () => {
     </ion-header>
 
     <ion-content class="ion-padding">
-      
       <div v-if="!estConnecte" class="bloc-auth">
         <p>Connectez-vous pour accéder aux tâches de ce projet.</p>
         <div class="ligne-gap">
-          <ion-button @click="signInWithPopup(auth, googleProvider)">
+          <ion-button @click="connexionGoogle">
             Continuer avec Google
           </ion-button>
           <ion-button fill="outline" @click="signInAnonymously(auth)">
@@ -117,7 +161,6 @@ const retourProjets = () => {
         </div>
       </div>
 
-     
       <div v-else-if="!projetActif" class="vide">
         <p>Projet introuvable ou chargement en cours.</p>
         <button type="button" class="btn-primaire" @click="retourProjets">
@@ -125,7 +168,6 @@ const retourProjets = () => {
         </button>
       </div>
 
-      
       <div v-else class="conteneur">
         <section v-if="statsProjetActif" class="resume-projet">
           <div class="resume-ligne">
@@ -151,31 +193,8 @@ const retourProjets = () => {
           </div>
         </section>
 
-        <div v-if="erreurTache" class="message-erreur">
-          {{ erreurTache }}
-        </div>
-
-        <form class="barre-ajout" @submit.prevent="creerTacheRacine">
-          <input
-            v-model="nouvelleTacheTitre"
-            type="text"
-            placeholder="Nouvelle tâche..."
-            required
-          />
-          <input
-            v-model.number="nouvelleTacheDuree"
-            type="number"
-            min="0"
-            placeholder="Min"
-            class="input-court"
-          />
-          <input v-model="nouvelleTacheDebut" type="date" />
-          <input v-model="nouvelleTacheFin" type="date" />
-          <button type="submit" class="btn-primaire">Ajouter</button>
-        </form>
-
         <div v-if="!tachesRacinesProjet.length" class="vide">
-          Aucune tâche dans ce projet.
+          Aucune tâche dans ce projet. Appuie sur + pour en ajouter une.
         </div>
 
         <TachesNoeud
@@ -184,9 +203,83 @@ const retourProjets = () => {
           :tache="tache"
         />
       </div>
+
+      <!-- Bouton flottant + : ouvre le formulaire d'ajout de tâche -->
+      <ion-fab
+        v-if="estConnecte && projetActif"
+        slot="fixed"
+        vertical="bottom"
+        horizontal="end"
+      >
+        <ion-fab-button aria-label="Ajouter une tâche" @click="ouvrirFormulaire">
+          <ion-icon :icon="add" />
+        </ion-fab-button>
+      </ion-fab>
+
+      <!-- Formulaire d'ajout, affiché en feuille modale -->
+      <ion-modal
+        v-if="estConnecte && projetActif"
+        :is-open="formulaireOuvert"
+        :initial-breakpoint="0.7"
+        :breakpoints="[0, 0.7, 0.95]"
+        @didPresent="focusTitre"
+        @didDismiss="fermerFormulaire"
+      >
+        <ion-header>
+          <ion-toolbar>
+            <ion-title>Nouvelle tâche</ion-title>
+            <ion-buttons slot="end">
+              <ion-button @click="fermerFormulaire">Annuler</ion-button>
+            </ion-buttons>
+          </ion-toolbar>
+        </ion-header>
+
+        <ion-content class="ion-padding">
+          <div v-if="erreurTache" class="message-erreur" role="alert">
+            {{ erreurTache }}
+          </div>
+
+          <form class="form-tache" @submit.prevent="creerTacheRacine">
+            <label class="champ">
+              <span class="champ-label">Titre</span>
+              <input
+                ref="champTitre"
+                v-model="nouvelleTacheTitre"
+                type="text"
+                placeholder="Nouvelle tâche..."
+                required
+              />
+            </label>
+
+            <label class="champ">
+              <span class="champ-label">Durée estimée (minutes)</span>
+              <input
+                v-model.number="nouvelleTacheDuree"
+                type="number"
+                min="0"
+                placeholder="Min"
+              />
+            </label>
+
+            <div class="ligne-dates">
+              <label class="champ">
+                <span class="champ-label">Début</span>
+                <input v-model="nouvelleTacheDebut" type="date" />
+              </label>
+              <label class="champ">
+                <span class="champ-label">Fin</span>
+                <input v-model="nouvelleTacheFin" type="date" />
+              </label>
+            </div>
+
+            <button type="submit" class="btn-primaire">Ajouter la tâche</button>
+          </form>
+        </ion-content>
+      </ion-modal>
     </ion-content>
   </ion-page>
 </template>
+
 <style scoped>
 .conteneur {
   display: flex;
@@ -194,10 +287,12 @@ const retourProjets = () => {
   gap: 1rem;
   max-width: 900px;
   margin: 0 auto;
-  padding-bottom: 2rem;
+  /* Laisse de la place pour que le bouton + ne cache pas la dernière tâche */
+  padding-bottom: 88px;
 }
 
 .message-erreur {
+  margin-bottom: 0.75rem;
   padding: 0.75rem 1rem;
   border-radius: 8px;
   background: #fee2e2;
@@ -266,18 +361,33 @@ const retourProjets = () => {
   transition: width 0.25s ease;
 }
 
-/* Formulaire d'ajout de tâche (mobile-first) */
-.barre-ajout {
+/* Formulaire d'ajout de tâche (dans la modale) */
+.form-tache {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.9rem;
-  border-radius: 12px;
-  background: var(--ion-card-background, var(--ion-background-color, #fff));
-  border: 1px solid var(--ion-border-color, rgba(0, 0, 0, 0.08));
+  gap: 0.9rem;
 }
 
-.barre-ajout input {
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.champ-label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ion-color-step-600, #555);
+}
+
+.ligne-dates {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.form-tache input {
   width: 100%;
   min-height: 40px;
   padding: 0.5rem 0.75rem;
@@ -289,7 +399,7 @@ const retourProjets = () => {
   box-sizing: border-box;
 }
 
-.barre-ajout input:focus {
+.form-tache input:focus {
   outline: none;
   border-color: var(--ion-color-primary, #3880ff);
   box-shadow: 0 0 0 2px rgba(56, 128, 255, 0.15);
@@ -314,33 +424,5 @@ const retourProjets = () => {
 
 .btn-primaire:active {
   transform: scale(0.98);
-}
-
-/* Tablette / Desktop */
-@media (min-width: 640px) {
-  .barre-ajout {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-
-  .barre-ajout input[type='text'] {
-    flex: 1 1 200px;
-    width: auto;
-  }
-
-  .barre-ajout .input-court {
-    width: 95px;
-    flex: 0 0 auto;
-  }
-
-  .barre-ajout input[type='date'] {
-    width: auto;
-    flex: 0 1 155px;
-  }
-
-  .btn-primaire {
-    flex-shrink: 0;
-  }
 }
 </style>
