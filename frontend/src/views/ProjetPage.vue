@@ -202,7 +202,7 @@ onUnmounted(() => {
         <p v-if="!projetsVisibles.length" class="vide">
           Aucun projet pour le moment. Appuie sur + pour en créer un.
         </p>
-5
+
         <!-- Bouton flottant + : ouvre le formulaire de création -->
         <ion-fab slot="fixed" vertical="bottom" horizontal="end">
           <ion-fab-button

@@ -10,6 +10,12 @@ export interface Projet {
   date_creation?: Timestamp | null;
 }
 
+export interface RappelTache {
+  actif: boolean;
+  date: string | null;
+  heure: string | null;
+}
+
 export interface Tache {
   id: string;
   projet_id: string | null;
@@ -22,6 +28,7 @@ export interface Tache {
   avancement: number;      
   statut: StatutTache;
   date_creation?: Timestamp | null;
+  rappel?: RappelTache | null;
 }
 
 export type NouvelleTachePayload = Omit<Tache, 'id' | 'date_creation'>;

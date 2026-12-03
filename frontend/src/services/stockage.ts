@@ -59,6 +59,7 @@ export const stockageService = {
           avancement: Number(data.avancement) || 0,
           statut: data.statut ?? 'A_FAIRE',
           date_creation: data.date_creation ?? null,
+          rappel: data.rappel ?? null,
         };
       });
       onChange(liste);
@@ -87,6 +88,7 @@ export const stockageService = {
     const ref = await addDoc(tachesCol(userId), {
       ...payload,
       date_creation: serverTimestamp(),
+      rappel: payload.rappel ?? null,
     });
     return ref.id;
   },
