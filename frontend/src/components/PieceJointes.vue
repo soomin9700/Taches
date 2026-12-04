@@ -9,13 +9,18 @@ import {
   eyeOutline,
   trashOutline,
 } from "ionicons/icons";
+import { Capacitor } from "@capacitor/core";
+import { telechargerFichierAndroid } from "@/services/downloads";
 import type { FichierJoint } from "@/types/taches";
 
 const props = defineProps<{ fichiers?: FichierJoint[] | null }>();
-const emit = defineEmits<{ (event: "modifier", fichiers: FichierJoint[]): void }>();
+const emit = defineEmits<{
+  (event: "modifier", fichiers: FichierJoint[]): void;
+}>();
 
 const erreur = ref("");
 const chargement = ref(false);
+const telechargementEnCours = ref(false);
 const fichiers = computed(() => props.fichiers ?? []);
 const urlCache = new Map<string, string>();
 
@@ -24,7 +29,8 @@ const contenuTexte = ref("");
 const chargementTexte = ref(false);
 
 const creerId = () => {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto)
+    return crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 };
 
@@ -38,15 +44,20 @@ const obtenirUrl = (fichier: FichierJoint) => {
   return urlCache.get(fichier.id)!;
 };
 
-const typeFichier = (fichier: FichierJoint) => (fichier.type_mime || "").toLowerCase();
+const typeFichier = (fichier: FichierJoint) =>
+  (fichier.type_mime || "").toLowerCase();
 const extensionFichier = (fichier: FichierJoint) =>
   fichier.nom.split(".").pop()?.toLowerCase() ?? "";
 
-const estImage = (fichier: FichierJoint) => typeFichier(fichier).startsWith("image/");
-const estVideo = (fichier: FichierJoint) => typeFichier(fichier).startsWith("video/");
-const estAudio = (fichier: FichierJoint) => typeFichier(fichier).startsWith("audio/");
+const estImage = (fichier: FichierJoint) =>
+  typeFichier(fichier).startsWith("image/");
+const estVideo = (fichier: FichierJoint) =>
+  typeFichier(fichier).startsWith("video/");
+const estAudio = (fichier: FichierJoint) =>
+  typeFichier(fichier).startsWith("audio/");
 const estPdf = (fichier: FichierJoint) =>
-  typeFichier(fichier) === "application/pdf" || extensionFichier(fichier) === "pdf";
+  typeFichier(fichier) === "application/pdf" ||
+  extensionFichier(fichier) === "pdf";
 const estTexte = (fichier: FichierJoint) =>
   typeFichier(fichier).startsWith("text/") ||
   ["json", "xml", "csv", "md", "log"].includes(extensionFichier(fichier));
@@ -94,7 +105,9 @@ const ajouterFichiers = async (evenement: Event) => {
     const nouveaux: FichierJoint[] = [];
     for (const fichier of selection) {
       if (fichier.size > 700_000) {
-        throw new Error(`« ${fichier.name} » dépasse la limite recommandée de 700 Ko.`);
+        throw new Error(
+          `« ${fichier.name} » dépasse la limite recommandée de 700 Ko.`,
+        );
       }
       const tampon = await fichier.arrayBuffer();
       nouveaux.push({
@@ -106,7 +119,8 @@ const ajouterFichiers = async (evenement: Event) => {
     }
     emit("modifier", [...fichiers.value, ...nouveaux]);
   } catch (e) {
-    erreur.value = e instanceof Error ? e.message : "Impossible d’ajouter le fichier.";
+    erreur.value =
+      e instanceof Error ? e.message : "Impossible d’ajouter le fichier.";
   } finally {
     chargement.value = false;
     cible.value = "";
@@ -118,16 +132,37 @@ const supprimerFichier = (id: string) => {
   const url = urlCache.get(id);
   if (url) URL.revokeObjectURL(url);
   urlCache.delete(id);
-  emit("modifier", fichiers.value.filter((fichier) => fichier.id !== id));
+  emit(
+    "modifier",
+    fichiers.value.filter((fichier) => fichier.id !== id),
+  );
 };
 
-const telechargerFichier = (fichier: FichierJoint) => {
-  const lien = document.createElement("a");
-  lien.href = obtenirUrl(fichier);
-  lien.download = fichier.nom;
-  document.body.appendChild(lien);
-  lien.click();
-  lien.remove();
+const telechargerFichier = async (fichier: FichierJoint) => {
+  if (telechargementEnCours.value) return;
+
+  erreur.value = "";
+  telechargementEnCours.value = true;
+
+  try {
+    if (Capacitor.getPlatform() === "android") {
+      // Téléchargement natif dans le dossier Downloads
+      await telechargerFichierAndroid(fichier);
+    } else {
+      // Conserver le téléchargement actuel sur Web
+      const lien = document.createElement("a");
+      lien.href = obtenirUrl(fichier);
+      lien.download = fichier.nom;
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+    }
+  } catch (e) {
+    erreur.value =
+      e instanceof Error ? e.message : "Impossible de télécharger le fichier.";
+  } finally {
+    telechargementEnCours.value = false;
+  }
 };
 
 onMounted(() => window.addEventListener("keydown", gererTouche));
@@ -143,9 +178,19 @@ onBeforeUnmount(() => {
   <section class="piece-jointes">
     <div class="entete-pieces">
       <strong>Pièces jointes</strong>
-      <label class="bouton-ajout" :aria-label="chargement ? 'Lecture du fichier' : 'Ajouter une pièce jointe'">
+      <label
+        class="bouton-ajout"
+        :aria-label="
+          chargement ? 'Lecture du fichier' : 'Ajouter une pièce jointe'
+        "
+      >
         <IonIcon :icon="attachOutline" />
-        <input type="file" multiple :disabled="chargement" @change="ajouterFichiers" />
+        <input
+          type="file"
+          multiple
+          :disabled="chargement"
+          @change="ajouterFichiers"
+        />
       </label>
     </div>
 
@@ -180,14 +225,13 @@ onBeforeUnmount(() => {
           @click="ouvrirApercu(fichier)"
         >
           <strong>{{ fichier.nom }}</strong>
-          <span>
-            <IonIcon :icon="eyeOutline" /> Ouvrir
-          </span>
+          <span> <IonIcon :icon="eyeOutline" /> Ouvrir </span>
         </button>
 
         <button
           type="button"
           class="action-piece"
+          :disabled="telechargementEnCours"
           :aria-label="`Télécharger ${fichier.nom}`"
           @click="telechargerFichier(fichier)"
         >
@@ -265,7 +309,9 @@ onBeforeUnmount(() => {
             controls
           />
 
-          <pre v-else-if="estTexte(apercu)">{{ chargementTexte ? "Chargement…" : contenuTexte }}</pre>
+          <pre v-else-if="estTexte(apercu)">{{
+            chargementTexte ? "Chargement…" : contenuTexte
+          }}</pre>
 
           <div v-else class="apercu-indisponible">
             <IonIcon :icon="documentOutline" />
@@ -331,7 +377,9 @@ onBeforeUnmount(() => {
   font-size: 0.76rem;
 }
 
-.erreur-piece { color: var(--ion-color-danger); }
+.erreur-piece {
+  color: var(--ion-color-danger);
+}
 
 .liste-pieces {
   display: grid;
@@ -361,7 +409,11 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border: 0;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--ion-color-primary) 10%, var(--fond-carte));
+  background: color-mix(
+    in srgb,
+    var(--ion-color-primary) 10%,
+    var(--fond-carte)
+  );
   cursor: pointer;
 }
 
@@ -599,6 +651,8 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 430px) {
-  .liste-pieces { grid-template-columns: 1fr; }
+  .liste-pieces {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

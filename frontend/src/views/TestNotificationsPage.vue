@@ -60,7 +60,7 @@ async function testerNotificationLocale() {
       notifications: [
         {
           id: 987654321,
-          title: "Gargote Mobile",
+          title: "To Do List",
           body: "Bravo ! Ta première notification locale fonctionne.",
           schedule: {
             at: new Date(Date.now() + 60 * 1000),

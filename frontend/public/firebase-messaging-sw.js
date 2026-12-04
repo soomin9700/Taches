@@ -20,7 +20,7 @@ const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
   console.log('[firebase-messaging-sw.js] Notification reçue :', payload);
 
-  const titre = payload.notification?.title || 'Gargote Mobile';
+  const titre = payload.notification?.title || 'To Do List';
   const options = {
     body: payload.notification?.body || 'Vous avez une nouvelle notification.',
     icon: '/favicon.ico',

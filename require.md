@@ -17,3 +17,8 @@ export PATH=$JAVA_HOME/bin:$PATH
 
 cd android
 ./gradlew assembleDebug
+
+
+~/Android/Sdk/platform-tools/adb pair 192.168.5.67:37377
+~/Android/Sdk/platform-tools/adb connect 192.168.88.16:37377
+~/Android/Sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk

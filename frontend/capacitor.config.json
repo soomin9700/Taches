@@ -1,6 +1,6 @@
 {
   "appId": "mg.itu.gargote",
-  "appName": "Gargote Mobile",
+  "appName": "To Do List",
   "webDir": "dist",
   "plugins": {
     "FirebaseAuthentication": {

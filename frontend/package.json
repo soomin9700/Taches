@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "TP Ionic + Vue : application mobile de la gargote",
+  "description": "TP Ionic + Vue : application mobile de la To Do List",
   "scripts": {
     "dev": "vite",
     "dev:phone": "vite --mode phone",
