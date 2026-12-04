@@ -1,7 +1,17 @@
 <script setup lang="ts">
+
 import { ref } from 'vue';
 import { IonButton } from '@ionic/vue';
-import { signInWithPopup, signInAnonymously } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
+
+import {
+  signInWithPopup,
+  signInAnonymously,
+  signInWithCredential,
+  GoogleAuthProvider,
+} from 'firebase/auth';
+
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { auth, googleProvider } from '@/services/firebase';
 
 const chargement = ref(false);
@@ -10,10 +20,38 @@ const erreurMsg = ref('');
 const connexionGoogle = async () => {
   erreurMsg.value = '';
   chargement.value = true;
+
   try {
-    await signInWithPopup(auth, googleProvider);
+    if (Capacitor.isNativePlatform()) {
+      // 1. Connexion Google native Android
+      const resultat = await FirebaseAuthentication.signInWithGoogle({
+        skipNativeAuth: true,
+      });
+
+      // 2. Récupération du jeton Google
+      const idToken = resultat.credential?.idToken;
+
+      if (!idToken) {
+        throw new Error(
+          "Google n'a pas retourné de jeton d'identification.",
+        );
+      }
+
+      // 3. Connexion à Firebase JavaScript
+      const credential = GoogleAuthProvider.credential(idToken);
+
+      await signInWithCredential(auth, credential);
+    } else {
+      // Navigateur : ancienne méthode conservée
+      await signInWithPopup(auth, googleProvider);
+    }
   } catch (err) {
-    erreurMsg.value = err instanceof Error ? err.message : 'Erreur de connexion Google.';
+    console.error('Erreur connexion Google :', err);
+
+    erreurMsg.value =
+      err instanceof Error
+        ? err.message
+        : 'Erreur de connexion Google.';
   } finally {
     chargement.value = false;
   }
@@ -22,10 +60,14 @@ const connexionGoogle = async () => {
 const connexionAnonyme = async () => {
   erreurMsg.value = '';
   chargement.value = true;
+
   try {
     await signInAnonymously(auth);
   } catch (err) {
-    erreurMsg.value = err instanceof Error ? err.message : 'Erreur d’accès rapide.';
+    erreurMsg.value =
+      err instanceof Error
+        ? err.message
+        : 'Erreur d’accès rapide.';
   } finally {
     chargement.value = false;
   }

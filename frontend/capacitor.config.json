@@ -1,5 +1,11 @@
 {
   "appId": "mg.itu.gargote",
   "appName": "Gargote Mobile",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    }
+  }
 }

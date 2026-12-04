@@ -145,6 +145,15 @@ const connexionGoogle = async () => {
         <ion-button v-if="estConnecte" slot="end" fill="clear" @click="signOut(auth)">
           Déconnexion
         </ion-button>
+        <button
+            type="button"
+            class="bouton-pieces-projet"
+            aria-label="Pièces jointes du projet"
+            @click="piecesProjetOuvert = true"
+          >
+            <ion-icon :icon="attachOutline" />
+            <span>{{ projetActif?.fichiers?.length ?? 0 }}</span>
+          </button>
       </ion-toolbar>
     </ion-header>
 
