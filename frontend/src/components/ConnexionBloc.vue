@@ -99,9 +99,9 @@ const connexionAnonyme = async () => {
   max-width: 420px;
   margin: 32px auto;
   padding: 20px;
-  border: 1px solid #d4d4d8;
+  border: 1px solid var(--bordure);
   border-radius: 4px;
-  background: #ffffff;
+  background: var(--fond-carte);
   text-align: center;
 }
 
@@ -109,13 +109,13 @@ const connexionAnonyme = async () => {
   margin: 0 0 8px;
   font-size: 18px;
   font-weight: 600;
-  color: #18181b;
+  color: var(--text-principal);
 }
 
 .texte-connexion {
   margin: 0 0 16px;
   font-size: 13px;
-  color: #52525b;
+  color: var(--text-doux);
 }
 
 .actions-connexion {
@@ -127,6 +127,6 @@ const connexionAnonyme = async () => {
 .erreur-connexion {
   margin-top: 12px;
   font-size: 12px;
-  color: #b91c1c;
+  color: var(--erreur-texte);
 }
 </style>

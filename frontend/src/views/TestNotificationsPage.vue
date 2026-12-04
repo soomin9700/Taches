@@ -2,12 +2,23 @@
 import { ref, computed, inject } from "vue";
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import type { RefresherCustomEvent } from "@ionic/vue";
 import { TachesStoreKey } from "@/composables/useTaches";
 import { preparerNotificationsQuotidiennes } from "@/services/notificationLogic";
 
 const storeTaches = inject(TachesStoreKey);
 
 const dateTest = ref("2026-12-02");
+
+const rafraichir = async (event: RefresherCustomEvent) => {
+  try {
+    await storeTaches?.value?.rafraichir();
+  } catch (error) {
+    console.error("Erreur lors du rafraîchissement :", error);
+  } finally {
+    await event.target.complete();
+  }
+};
 
 const projets = computed(() => storeTaches?.value?.projets ?? []);
 
@@ -80,6 +91,10 @@ async function testerNotificationLocale() {
     </ion-header>
 
     <ion-content class="ion-padding">
+      <ion-refresher slot="fixed" @ionRefresh="rafraichir">
+        <ion-refresher-content />
+      </ion-refresher>
+
       <h2>Simulation quotidienne</h2>
 
       <ion-card>

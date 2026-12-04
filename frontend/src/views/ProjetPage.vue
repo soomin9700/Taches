@@ -14,22 +14,24 @@ import {
   IonFabButton,
   IonIcon,
   IonModal,
+  IonRefresher,
+  IonRefresherContent,
 } from "@ionic/vue";
+import type { RefresherCustomEvent } from "@ionic/vue";
 import {
   add,
   todayOutline,
   timeOutline,
   checkmarkCircleOutline,
 } from "ionicons/icons";
-import { signInAnonymously, signOut } from "firebase/auth";
-import { connecterAvecGoogle } from "@/services/connexionGoogle";
-import { auth, googleProvider } from "@/services/firebase";
 import { useProjetsInjecte } from "@/composables/useProjets";
 import { useTachesInjecte } from "@/composables/useTaches";
+import { useDeconnexion } from "@/composables/useDeconnexion";
 import { useRouter } from "vue-router";
 import { ecouterNotifications } from "@/services/notifications";
 
 const router = useRouter();
+const deconnexion = useDeconnexion();
 const projetsStoreRef = useProjetsInjecte();
 const tachesStoreRef = useTachesInjecte();
 
@@ -84,17 +86,16 @@ const nombreTotalActives = computed(
   () => tachesAujourdHui.value.length + tachesASvenir.value.length,
 );
 
-const connexionGoogle = async () => {
+const rafraichir = async (event: RefresherCustomEvent) => {
   try {
-    const resultat = await connecterAvecGoogle();
-
-    console.log("Connexion Google réussie !");
-    console.log("UID :", resultat.user.uid);
-    console.log("Email :", resultat.user.email);
-  } catch (error: any) {
-    console.error("Erreur de connexion Google :", error);
-    console.error("Code Firebase :", error.code);
-    console.error("Message :", error.message);
+    await Promise.all([
+      projetsStoreRef.value?.rafraichir(),
+      tachesStoreRef.value?.rafraichir(),
+    ]);
+  } catch (error) {
+    console.error("Erreur lors du rafraîchissement :", error);
+  } finally {
+    await event.target.complete();
   }
 };
 
@@ -183,7 +184,7 @@ onUnmounted(() => arreterEcouteNotifications?.());
             v-if="estConnecte"
             fill="clear"
             size="small"
-            @click="signOut(auth)"
+            @click="deconnexion"
           >
             Déconnexion
           </ion-button>
@@ -192,6 +193,10 @@ onUnmounted(() => arreterEcouteNotifications?.());
     </ion-header>
 
     <ion-content :fullscreen="true" class="contenu-taches">
+      <ion-refresher slot="fixed" @ionRefresh="rafraichir">
+        <ion-refresher-content />
+      </ion-refresher>
+
       <ion-toast
         :is-open="toastOuvert"
         :header="titreNotification"
@@ -201,21 +206,7 @@ onUnmounted(() => arreterEcouteNotifications?.());
         @didDismiss="toastOuvert = false"
       />
 
-      <div v-if="!estConnecte" class="bloc-connexion">
-        <p>Connecte-toi pour gérer tes projets et tâches :</p>
-        <ion-button @click="connexionGoogle">
-          Continuer avec Google
-        </ion-button>
-        <ion-button
-          expand="block"
-          fill="outline"
-          @click="signInAnonymously(auth)"
-        >
-          Mode invité (Anonyme)
-        </ion-button>
-      </div>
-
-      <main v-else class="tableau-taches">
+      <main class="tableau-taches">
         <section class="resume">
           <article class="resume-item">
             <ion-icon :icon="todayOutline" />
@@ -418,17 +409,17 @@ ion-title {
   border: 1px solid var(--bordure);
   border-radius: 12px;
   background: var(--fond-carte);
-  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.06);
+  box-shadow: var(--ombre-carte);
 }
 
 .resume-item ion-icon {
   width: 16px;
   height: 16px;
-  color: var(--accent-violet);
+  color: var(--ion-color-primary);
 }
 
 .resume-item:nth-child(3) ion-icon {
-  color: var(--accent-vert);
+  color: var(--ion-color-secondary);
 }
 .resume-item span {
   color: var(--text-doux);
@@ -460,7 +451,7 @@ ion-title {
   border: 1px solid var(--bordure);
   border-radius: 10px;
   background: var(--fond-carte);
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035);
+  box-shadow: var(--ombre-carte);
   cursor: pointer;
 }
 
@@ -471,8 +462,8 @@ ion-title {
   flex: 0 0 38px;
   border-radius: 50%;
   background: conic-gradient(
-    var(--accent-violet) var(--pourcentage),
-    var(--ion-color-step-150, #e5e7eb) var(--pourcentage)
+    var(--ion-color-primary) var(--pourcentage),
+    var(--surface-douce) var(--pourcentage)
   );
   display: grid;
   place-items: center;
@@ -504,8 +495,8 @@ ion-title {
 }
 
 .cocher.termine {
-  border-color: var(--accent-vert);
-  background: var(--accent-vert);
+  border-color: var(--ion-color-primary);
+  background: var(--ion-color-primary);
   box-shadow: inset 0 0 0 4px var(--fond-carte);
 }
 
@@ -536,11 +527,11 @@ ion-title {
   height: 5px;
   flex: 0 0 5px;
   border-radius: 50%;
-  background: #ff7b67;
+  background: var(--badge-pieces);
 }
 
 .groupe:nth-of-type(3) .point {
-  background: #8fa9ff;
+  background: var(--ion-color-secondary);
 }
 .aucune-tache {
   margin: 0;
@@ -570,9 +561,9 @@ ion-fab {
 }
 
 ion-fab-button {
-  --background: #ffffff;
-  --color: #111827;
-  --box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
+  --background: var(--ion-color-primary);
+  --color: var(--ion-color-primary-contrast);
+  --box-shadow: var(--ombre-carte-forte);
 }
 
 @media (min-width: 700px) {

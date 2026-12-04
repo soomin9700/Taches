@@ -27,6 +27,7 @@ export interface TachesStore {
   modifierTache: (tacheId: string, champs: Partial<Tache>) => Promise<void>;
   supprimerTache: (tacheId: string) => Promise<void>;
   basculerChrono: (tache: Tache) => Promise<void>;
+  rafraichir: () => Promise<void>;
   nettoyer: () => void;
 }
 
@@ -214,6 +215,15 @@ export function useTaches(userId: string): TachesStore {
     taches.value.filter((t) => t.parent_id === null),
   );
 
+  const rafraichir = async (): Promise<void> => {
+    const [projetsServeur, tachesServeur] = await Promise.all([
+      stockageService.lireProjets(userId),
+      stockageService.lireTaches(userId),
+    ]);
+    projets.value = projetsServeur;
+    taches.value = tachesServeur;
+  };
+
   const nettoyer = () => {
     unsubProjets();
     unsubTaches();
@@ -244,6 +254,7 @@ export function useTaches(userId: string): TachesStore {
     modifierTache,
     supprimerTache,
     basculerChrono,
+    rafraichir,
     nettoyer,
   };
 }

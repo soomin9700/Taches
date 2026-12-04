@@ -85,6 +85,7 @@ export interface ProjetsStore {
   supprimerProjet: (projetId: string) => Promise<void>;
   modifierProjet: (projetId: string, champs: Partial<Projet>) => Promise<void>;
   getStatsProjet: (projetId: string) => StatsProjet;
+  rafraichir: () => Promise<void>;
   nettoyer: () => void;
 }
 export const statsParDefaut: StatsProjet = {

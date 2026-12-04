@@ -14,16 +14,19 @@ import {
   IonButton,
   IonButtons,
   IonInput,
+  IonRefresher,
+  IonRefresherContent,
 } from "@ionic/vue";
+import type { RefresherCustomEvent } from "@ionic/vue";
 import { add, folderOutline, attachOutline, archiveOutline, refreshOutline } from "ionicons/icons";
 import { useProjetsInjecte } from "@/composables/useProjets";
 import { useTachesInjecte } from "@/composables/useTaches";
 import PieceJointes from "@/components/PieceJointes.vue";
 import type { FichierJoint } from "@/types/taches";
-import { signOut } from "firebase/auth";
-import { auth } from "@/services/firebase";
+import { useDeconnexion } from "@/composables/useDeconnexion";
 
 const router = useRouter();
+const deconnexion = useDeconnexion();
 const projetsStoreRef = useProjetsInjecte();
 const tachesStoreRef = useTachesInjecte();
 
@@ -109,6 +112,19 @@ const projetPiecesActif = computed(() =>
 const ouvrirPiecesProjet = (projetId: string) => {
   projetPiecesId.value = projetId;
 };
+
+const rafraichir = async (event: RefresherCustomEvent) => {
+  try {
+    await Promise.all([
+      projetsStoreRef.value?.rafraichir(),
+      tachesStoreRef.value?.rafraichir(),
+    ]);
+  } catch (error) {
+    console.error("Erreur lors du rafraîchissement :", error);
+  } finally {
+    await event.target.complete();
+  }
+};
 </script>
 
 <template>
@@ -120,7 +136,7 @@ const ouvrirPiecesProjet = (projetId: string) => {
           <p>{{ projets.length }} projet{{ projets.length > 1 ? "s" : "" }}</p>
         </div>
         <ion-buttons slot="end">
-          <ion-button v-if="estConnecte" fill="clear" size="small" @click="signOut(auth)">
+          <ion-button v-if="estConnecte" fill="clear" size="small" @click="deconnexion">
             Déconnexion
           </ion-button>
         </ion-buttons>
@@ -128,6 +144,10 @@ const ouvrirPiecesProjet = (projetId: string) => {
     </ion-header>
 
     <ion-content :fullscreen="true" class="contenu-projets">
+      <ion-refresher slot="fixed" @ionRefresh="rafraichir">
+        <ion-refresher-content />
+      </ion-refresher>
+
       <div v-if="estConnecte" class="onglets-projets">
         <button
           type="button"
@@ -329,8 +349,8 @@ const ouvrirPiecesProjet = (projetId: string) => {
 .onglets-projets button.actif {
   color: var(--text-principal);
   font-weight: 600;
-  border-color: var(--accent-violet);
-  background: color-mix(in srgb, var(--accent-violet) 12%, var(--fond-carte));
+  border-color: var(--ion-color-primary);
+  background: color-mix(in srgb, var(--ion-color-primary) 12%, var(--fond-carte));
 }
 
 .liste-projets {
@@ -351,7 +371,7 @@ const ouvrirPiecesProjet = (projetId: string) => {
   border: 1px solid var(--bordure);
   border-radius: 12px;
   background: var(--fond-carte);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--ombre-carte);
   cursor: pointer;
 }
 
@@ -362,8 +382,8 @@ const ouvrirPiecesProjet = (projetId: string) => {
   display: grid;
   place-items: center;
   border-radius: 11px;
-  background: color-mix(in srgb, var(--accent-violet) 12%, var(--fond-carte));
-  color: var(--accent-violet);
+  background: color-mix(in srgb, var(--ion-color-primary) 12%, var(--fond-carte));
+  color: var(--ion-color-primary);
 }
 
 .icone-projet ion-icon {
@@ -397,14 +417,14 @@ const ouvrirPiecesProjet = (projetId: string) => {
   margin-top: 4px;
   overflow: hidden;
   border-radius: 99px;
-  background: var(--ion-color-step-150, #e5e7eb);
+  background: var(--surface-douce);
 }
 
 .barre-projet span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent-violet);
+  background: var(--ion-color-primary);
   transition: width 0.25s ease;
 }
 
@@ -423,7 +443,7 @@ const ouvrirPiecesProjet = (projetId: string) => {
 }
 
 .action-pieces {
-  background: var(--accent-violet);
+  background: var(--ion-color-primary);
 }
 
 .action-projet {
@@ -434,14 +454,14 @@ const ouvrirPiecesProjet = (projetId: string) => {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--accent-violet);
-  color: white;
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
   cursor: pointer;
   transition: background 0.2s ease;
 }
 
 .action-projet:hover {
-  background: rgba(var(--accent-vert-rgb), 0.8);
+  background: color-mix(in srgb, var(--ion-color-primary) 80%, #000000);
 }
 
 .aucun-projet {

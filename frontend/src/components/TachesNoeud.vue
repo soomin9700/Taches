@@ -503,10 +503,10 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 
 <style scoped>
 .noeud {
-  --encre: #1c2b2d;
-  --encre-douce: #5f7476;
-  --accent: var(--text-principal);
-  --alerte: #c2410c;
+  --encre: var(--ion-text-color);
+  --encre-douce: var(--text-doux);
+  --accent: var(--ion-color-primary);
+  --alerte: var(--ion-color-danger);
   margin-top: 8px;
 }
 
@@ -514,15 +514,15 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 .tache {
   position: relative;
   padding: 10px 12px 10px 14px;
-  background: #ffffff;
-  border: 1px solid #dde5e4;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
   border-radius: 10px;
   color: var(--encre);
   overflow: hidden;
   transition: border-color 0.15s ease;
 }
 .tache:hover {
-  border-color: #b5c6c4;
+  border-color: var(--bordure-forte);
 }
 /* Liseré gauche : vert d'eau quand c'est terminé, orange quand le chrono tourne */
 .tache::before {
@@ -567,7 +567,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   height: 24px;
   padding: 0;
   color: var(--encre-douce);
-  background: #eef3f2;
+  background: var(--surface-douce);
   border: 0;
   border-radius: 6px;
   cursor: pointer;
@@ -624,7 +624,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   padding: 0 6px;
   font-weight: 600;
   color: var(--accent);
-  background: color-mix(in srgb, var(--text-principal) 12%, #ffffff);
+  background: color-mix(in srgb, var(--ion-color-primary) 12%, var(--fond-carte));
   border-radius: 999px;
 }
 
@@ -641,13 +641,13 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 .piste {
   height: 4px;
   margin-top: 8px;
-  background: #e3ecea;
+  background: var(--surface-douce);
   border-radius: 2px;
   overflow: hidden;
 }
 .remplissage {
   height: 100%;
-  background: var(--text-principal);
+  background: var(--ion-color-primary);
   border-radius: 2px;
   transition: width 0.25s ease;
 }
@@ -659,7 +659,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   gap: 10px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid #eef3f2;
+  border-top: 1px solid var(--bordure);
 }
 .actions {
   display: flex;
@@ -673,31 +673,31 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--encre);
-  background: #ffffff;
-  border: 1px solid #c9d6d4;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure-forte);
   border-radius: 8px;
   cursor: pointer;
 }
 .btn:hover {
-  background: #f1f5f4;
+  background: var(--surface-douce);
 }
 .btn.actif {
-  color: #ffffff;
+  color: var(--ion-color-danger-contrast);
   background: var(--alerte);
   border-color: var(--alerte);
 }
 .btn-danger:hover {
-  color: var(--alerte);
-  background: #fdf0ec;
-  border-color: #e9a68c;
+  color: var(--ion-color-danger);
+  background: color-mix(in srgb, var(--ion-color-danger) 12%, var(--fond-carte));
+  border-color: color-mix(in srgb, var(--ion-color-danger) 35%, var(--bordure));
 }
 .btn-principal {
-  color: #ffffff;
+  color: var(--ion-color-primary-contrast);
   background: var(--accent);
   border-color: var(--accent);
 }
 .btn-principal:hover {
-  background: #0c5f59;
+  background: color-mix(in srgb, var(--accent) 82%, #000000);
 }
 .btn:focus-visible {
   outline: 2px solid var(--accent);
@@ -730,8 +730,8 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   font: inherit;
   font-size: 0.85rem;
   color: var(--encre);
-  background: #ffffff;
-  border: 1px solid #c9d6d4;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure-forte);
   border-radius: 8px;
   box-sizing: border-box;
 }
@@ -751,7 +751,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 .enfants {
   margin: 0 0 0 12px;
   padding-left: 10px;
-  border-left: 2px solid #e3ecea;
+  border-left: 2px solid var(--bordure);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -818,11 +818,11 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 }
 
 .rappel-erreur {
-  color: #b91c1c;
+  color: var(--erreur-texte);
 }
 
 .rappel-succes {
-  color: var(--accent);
+  color: var(--ion-color-success);
 }
 
 /* Détail de la tâche */
@@ -856,7 +856,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   height: 48px;
   display: grid;
   place-items: center;
-  border: 4px solid var(--text-principal);
+  border: 4px solid var(--ion-color-primary);
   border-radius: 50%;
   color: var(--text-principal);
   font-size: 0.78rem;
@@ -867,14 +867,14 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   height: 7px;
   overflow: hidden;
   border-radius: 99px;
-  background: var(--ion-color-step-150, #e5e7eb);
+  background: var(--surface-douce);
 }
 
 .detail-piste span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--text-principal);
+  background: var(--ion-color-primary);
 }
 
 .detail-infos {
@@ -915,14 +915,12 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 
 /* Modale de détail */
 .ion-modal {
-  --ion-background-color: #ffffff;
-  --ion-color-primary: var(--text-principal);
-  --ion-color-primary-rgb: 12, 56, 150;
+  --ion-background-color: var(--fond-carte);
 }
 
 .detail-modal .ion-header {
-  background: #f9f9f9;
-  border-bottom: 1px solid #e3ecea;
+  background: var(--surface-douce);
+  border-bottom: 1px solid var(--bordure);
 }
 
 .detail-modal .ion-toolbar {
@@ -932,7 +930,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 .detail-modal .ion-title {
   font-size: 1.1rem;
   font-weight: 500;
-  color: var(--encre);
+  color: var(--ion-text-color);
 }
 
 .detail-modal .ion-buttons {

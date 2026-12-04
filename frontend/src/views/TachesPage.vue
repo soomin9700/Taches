@@ -14,11 +14,11 @@ import {
   IonFabButton,
   IonIcon,
   IonModal,
+  IonRefresher,
+  IonRefresherContent,
 } from '@ionic/vue';
+import type { RefresherCustomEvent } from '@ionic/vue';
 import { add, attachOutline } from 'ionicons/icons';
-import { signInAnonymously } from 'firebase/auth';
-import { connecterAvecGoogle } from '@/services/connexionGoogle';
-import { auth, googleProvider } from '@/services/firebase';
 import { useProjetsInjecte } from '@/composables/useProjets';
 import { useTachesInjecte } from '@/composables/useTaches';
 import { formatDuree } from '@/utils/format';
@@ -123,18 +123,22 @@ const retourProjets = () => {
   router.push('/tabs/projets');
 };
 
-const connexionGoogle = async () => {
-  try {
-    const resultat = await connecterAvecGoogle();
-    console.log('Connexion Google réussie !', resultat.user.uid);
-  } catch (error) {
-    console.error('Erreur de connexion Google :', error);
-  }
-};
-
 const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   if (!projetActif.value) return;
   await projetsStoreRef.value?.modifierProjet(projetActif.value.id, { fichiers });
+};
+
+const rafraichir = async (event: RefresherCustomEvent) => {
+  try {
+    await Promise.all([
+      projetsStoreRef.value?.rafraichir(),
+      tachesStoreRef.value?.rafraichir(),
+    ]);
+  } catch (error) {
+    console.error('Erreur lors du rafraîchissement :', error);
+  } finally {
+    await event.target.complete();
+  }
 };
 </script>
 
@@ -159,19 +163,11 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
     </ion-header>
 
     <ion-content class="ion-padding">
-      <div v-if="!estConnecte" class="bloc-auth">
-        <p>Connectez-vous pour accéder aux tâches de ce projet.</p>
-        <div class="ligne-gap">
-          <ion-button @click="connexionGoogle">
-            Continuer avec Google
-          </ion-button>
-          <ion-button fill="outline" @click="signInAnonymously(auth)">
-            Accès rapide
-          </ion-button>
-        </div>
-      </div>
+      <ion-refresher slot="fixed" @ionRefresh="rafraichir">
+        <ion-refresher-content />
+      </ion-refresher>
 
-      <div v-else-if="!projetActif" class="vide">
+      <div v-if="!projetActif" class="vide">
         <p>Projet introuvable ou chargement en cours.</p>
         <button type="button" class="btn-primaire" @click="retourProjets">
           Retour aux projets
@@ -332,9 +328,9 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   margin-bottom: 0.75rem;
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #fee2e2;
-  border: 1px solid #fca5a5;
-  color: #b91c1c;
+  background: var(--erreur-fond);
+  border: 1px solid var(--erreur-bordure);
+  color: var(--erreur-texte);
   font-size: 0.9rem;
   font-weight: 500;
 }
@@ -350,9 +346,9 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   gap: 0.75rem;
   padding: 2rem 1.25rem;
   border-radius: 12px;
-  background: var(--ion-card-background, var(--ion-background-color, #fff));
-  border: 1px solid var(--ion-border-color, rgba(0, 0, 0, 0.08));
-  color: var(--ion-color-step-600, #555);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  color: var(--text-doux);
 }
 
 .ligne-gap {
@@ -370,9 +366,9 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   gap: 0.65rem;
   padding: 1rem;
   border-radius: 12px;
-  background: var(--ion-card-background, var(--ion-background-color, #fff));
-  border: 1px solid var(--ion-border-color, rgba(0, 0, 0, 0.08));
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  box-shadow: var(--ombre-carte);
 }
 
 .resume-ligne {
@@ -388,14 +384,14 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  background: var(--ion-color-step-150, #e5e7eb);
+  background: var(--surface-douce);
   overflow: hidden;
 }
 
 .barre-remplissage {
   height: 100%;
   border-radius: 999px;
-  background: var(--text-principal);
+  background: var(--ion-color-primary);
   transition: width 0.25s ease;
 }
 
@@ -417,7 +413,7 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
 .champ-label {
   font-size: 0.8rem;
   font-weight: 500;
-  color: var(--ion-color-step-600, #555);
+  color: var(--text-doux);
 }
 
 .ligne-dates {
@@ -430,17 +426,17 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   min-height: 40px;
   padding: 0.5rem 0.75rem;
   border-radius: 8px;
-  border: 1px solid var(--ion-color-step-250, #cbd5e1);
-  background: var(--ion-background-color, #ffffff);
-  color: var(--ion-text-color, #111827);
+  border: 1px solid var(--bordure-forte);
+  background: var(--fond-carte);
+  color: var(--ion-text-color);
   font-size: 0.92rem;
   box-sizing: border-box;
 }
 
 .form-tache input:focus {
   outline: none;
-  border-color: var(--text-principal);
-  box-shadow: 0 0 0 2px rgba(12, 56, 150, 0.15);
+  border-color: var(--ion-color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ion-color-primary) 22%, transparent);
 }
 
 .btn-primaire {
@@ -448,8 +444,8 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   padding: 0.5rem 1rem;
   border: none;
   border-radius: 8px;
-  background: var(--text-principal);
-  color: #ffffff;
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
   font-weight: 600;
   font-size: 0.92rem;
   cursor: pointer;
@@ -474,8 +470,8 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: var(--text-principal);
-  color: #fff;
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
   cursor: pointer;
 }
 
@@ -488,8 +484,8 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   display: grid;
   place-items: center;
   border-radius: 99px;
-  background: #ff7b67;
-  color: #fff;
+  background: var(--badge-pieces);
+  color: var(--badge-pieces-texte);
   font-size: 0.62rem;
 }
 </style>

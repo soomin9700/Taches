@@ -13,11 +13,15 @@ import {
   onUnmounted,
 } from 'vue';
 import { IonApp, IonRouterOutlet } from '@ionic/vue';
+import { useRoute, useRouter } from 'vue-router';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '@/services/firebase';
 import { useTaches, TachesStoreKey, type TachesStore } from '@/composables/useTaches';
 import { useProjets, ProjetsStoreKey } from '@/composables/useProjets';
 import type { ProjetsStore, Tache } from '@/types/taches';
+
+const route = useRoute();
+const router = useRouter();
 
 
 
@@ -38,6 +42,16 @@ const unsubAuth = onAuthStateChanged(auth, (user) => {
   storeActif.value = null;
 
   utilisateur.value = user;
+
+  if (!user) {
+    if (route.matched.some((record) => record.meta.requiresAuth)) {
+      router.replace({
+        path: '/login',
+        query: { redirect: route.fullPath },
+      });
+    }
+    return;
+  }
 
   if (user) {
     const tachesInstance = useTaches(user.uid);

@@ -37,12 +37,12 @@ import { checkmarkCircleOutline, folderOutline } from "ionicons/icons";
   padding-bottom: env(safe-area-inset-bottom);
   --background: var(--fond-carte);
   --border: 1px solid var(--bordure);
-  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 -4px 16px rgba(8, 16, 31, 0.12);
 }
 
 ion-tab-button {
   --color: var(--text-doux);
-  --color-selected: var(--accent-violet);
+  --color-selected: var(--ion-color-primary);
   font-size: 0.72rem;
 }
 

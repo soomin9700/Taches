@@ -45,8 +45,7 @@ export function useProjets(
     await stockageService.modifierProjet(userId, projetId, champs);
   };
 
-  const getStatsProjet = (projetId: string): StatsProjet => {
-    const racines = taches.value.filter(
+  const getStatsProjet = (projetId: string): StatsProjet => {    const racines = taches.value.filter(
       (t) => t.parent_id === null && t.projet_id === projetId
     );
 
@@ -96,6 +95,10 @@ export function useProjets(
     };
   };
 
+  const rafraichir = async (): Promise<void> => {
+    projets.value = await stockageService.lireProjets(userId);
+  };
+
   const nettoyer = () => {
     unsubProjets();
   };
@@ -113,6 +116,7 @@ export function useProjets(
     supprimerProjet,
     modifierProjet,
     getStatsProjet,
+    rafraichir,
     nettoyer,
   };
 }

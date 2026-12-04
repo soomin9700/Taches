@@ -101,24 +101,24 @@ const periode = computed(() => {
 
 <style scoped>
 .card {
-  --encre: #1c2b2d;
-  --encre-douce: #5f7476;
-  --accent: #0f766e;
-  --alerte: #c2410c;
+  --encre: var(--ion-text-color);
+  --encre-douce: var(--text-doux);
+  --accent: var(--ion-color-primary);
+  --alerte: var(--ion-color-danger);
 
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 16px 16px 12px;
-  background: #ffffff;
-  border: 1px solid #dde5e4;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
   border-radius: 12px;
   color: var(--encre);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   width: 47%;
 }
-.card:hover { border-color: #b5c6c4; box-shadow: 0 4px 14px rgba(28, 43, 45, 0.08); }
+.card:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-carte); }
 .card:focus-within { border-color: var(--accent); }
 
 /* En-tête */
@@ -153,8 +153,8 @@ const periode = computed(() => {
   cursor: pointer;
 }
 .icone svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.icone:hover { background: #eef3f2; color: var(--encre); }
-.icone-danger:hover { background: #fdf0ec; color: var(--alerte); }
+.icone:hover { background: var(--surface-douce); color: var(--encre); }
+.icone-danger:hover { background: var(--erreur-fond); color: var(--alerte); }
 .icone:focus-visible { outline: 2px solid var(--accent); }
 
 /* Corps */
@@ -168,7 +168,7 @@ const periode = computed(() => {
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  background: conic-gradient(var(--accent) calc(var(--p) * 1%), #e3ecea 0);
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--surface-douce) 0);
 }
 .anneau-texte {
   display: grid;
@@ -176,7 +176,7 @@ const periode = computed(() => {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--fond-carte);
   font-size: 0.9rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -206,11 +206,11 @@ const periode = computed(() => {
   align-items: center;
   gap: 6px;
   padding-top: 10px;
-  border-top: 1px solid #eef3f2;
+  border-top: 1px solid var(--bordure);
   font-size: 0.76rem;
   color: var(--encre-douce);
 }
-.pastille { width: 7px; height: 7px; border-radius: 50%; background: #d19a2a; }
+.pastille { width: 7px; height: 7px; border-radius: 50%; background: var(--ion-color-warning); }
 .pastille.fini { background: var(--accent); }
 .periode { margin-left: auto; font-variant-numeric: tabular-nums; }
 
