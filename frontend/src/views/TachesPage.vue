@@ -151,6 +151,9 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
           <ion-back-button default-href="/tabs/projets" />
         </ion-buttons>
         <ion-title>{{ projetActif ? projetActif.nom : 'Tâches' }}</ion-title>
+        <ion-button v-if="estConnecte" slot="end" fill="clear" @click="signOut(auth)">
+          Déconnexion
+        </ion-button>
         <button
             type="button"
             class="bouton-pieces-projet"
@@ -158,7 +161,7 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
             @click="piecesProjetOuvert = true"
           >
             <ion-icon :icon="attachOutline" />
-            <span>{{ projetActif.fichiers?.length ?? 0 }}</span>
+            <span>{{ projetActif?.fichiers?.length ?? 0 }}</span>
           </button>
       </ion-toolbar>
     </ion-header>
