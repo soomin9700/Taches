@@ -16,7 +16,8 @@ import {
   IonModal,
 } from '@ionic/vue';
 import { add, attachOutline } from 'ionicons/icons';
-import { signInWithPopup, signInAnonymously, signOut, signInWithRedirect } from 'firebase/auth';
+import { signInAnonymously } from 'firebase/auth';
+import { connecterAvecGoogle } from '@/services/connexionGoogle';
 import { auth, googleProvider } from '@/services/firebase';
 import { useProjetsInjecte } from '@/composables/useProjets';
 import { useTachesInjecte } from '@/composables/useTaches';
@@ -124,16 +125,10 @@ const retourProjets = () => {
 
 const connexionGoogle = async () => {
   try {
-    const resultat = await signInWithPopup(auth, googleProvider);
-
-    console.log('Connexion Google réussie !');
-    console.log('UID :', resultat.user.uid);
-    console.log('Email :', resultat.user.email);
-
-  } catch (error: any) {
+    const resultat = await connecterAvecGoogle();
+    console.log('Connexion Google réussie !', resultat.user.uid);
+  } catch (error) {
     console.error('Erreur de connexion Google :', error);
-    console.error('Code Firebase :', error.code);
-    console.error('Message :', error.message);
   }
 };
 
@@ -151,9 +146,6 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
           <ion-back-button default-href="/tabs/projets" />
         </ion-buttons>
         <ion-title>{{ projetActif ? projetActif.nom : 'Tâches' }}</ion-title>
-        <ion-button v-if="estConnecte" slot="end" fill="clear" @click="signOut(auth)">
-          Déconnexion
-        </ion-button>
         <button
             type="button"
             class="bouton-pieces-projet"
@@ -403,7 +395,7 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
 .barre-remplissage {
   height: 100%;
   border-radius: 999px;
-  background: var(--ion-color-primary, #3880ff);
+  background: var(--text-principal);
   transition: width 0.25s ease;
 }
 
@@ -447,8 +439,8 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
 
 .form-tache input:focus {
   outline: none;
-  border-color: var(--ion-color-primary, #3880ff);
-  box-shadow: 0 0 0 2px rgba(56, 128, 255, 0.15);
+  border-color: var(--text-principal);
+  box-shadow: 0 0 0 2px rgba(12, 56, 150, 0.15);
 }
 
 .btn-primaire {
@@ -456,8 +448,8 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   padding: 0.5rem 1rem;
   border: none;
   border-radius: 8px;
-  background: var(--ion-color-primary, #3880ff);
-  color: var(--ion-color-primary-contrast, #ffffff);
+  background: var(--text-principal);
+  color: #ffffff;
   font-weight: 600;
   font-size: 0.92rem;
   cursor: pointer;
@@ -482,7 +474,7 @@ const modifierFichiersProjet = async (fichiers: FichierJoint[]) => {
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: var(--accent-violet);
+  background: var(--text-principal);
   color: #fff;
   cursor: pointer;
 }

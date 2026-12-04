@@ -263,9 +263,9 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
         >
           <span class="titre">{{ tache.titre }}</span>
           <span class="meta">
-            <span v-if="!estFeuille" class="puce">
+            <!-- <span v-if="!estFeuille" class="puce">
               {{ enfants.length }} sous-tâche{{ enfants.length > 1 ? "s" : "" }}
-            </span>
+            </span> -->
             <span :class="{ depasse }">
               {{ formatDuree(tempsPasse) }} sur {{ formatDuree(dureeEstimee) }}
             </span>
@@ -505,7 +505,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 .noeud {
   --encre: #1c2b2d;
   --encre-douce: #5f7476;
-  --accent: #0f766e;
+  --accent: var(--text-principal);
   --alerte: #c2410c;
   margin-top: 8px;
 }
@@ -555,7 +555,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--text-principal);
   cursor: pointer;
 }
 
@@ -624,7 +624,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   padding: 0 6px;
   font-weight: 600;
   color: var(--accent);
-  background: #e3f1ef;
+  background: color-mix(in srgb, var(--text-principal) 12%, #ffffff);
   border-radius: 999px;
 }
 
@@ -647,7 +647,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 }
 .remplissage {
   height: 100%;
-  background: var(--accent-violet);
+  background: var(--text-principal);
   border-radius: 2px;
   transition: width 0.25s ease;
 }
@@ -856,7 +856,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   height: 48px;
   display: grid;
   place-items: center;
-  border: 4px solid var(--accent-vert);
+  border: 4px solid var(--text-principal);
   border-radius: 50%;
   color: var(--text-principal);
   font-size: 0.78rem;
@@ -874,7 +874,7 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent-vert);
+  background: var(--text-principal);
 }
 
 .detail-infos {
@@ -916,8 +916,8 @@ const modifierFichiers = async (fichiers: FichierJoint[]) => {
 /* Modale de détail */
 .ion-modal {
   --ion-background-color: #ffffff;
-  --ion-color-primary: var(--accent);
-  --ion-color-primary-rgb: 15, 118, 110;
+  --ion-color-primary: var(--text-principal);
+  --ion-color-primary-rgb: 12, 56, 150;
 }
 
 .detail-modal .ion-header {

@@ -149,7 +149,7 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--accent-violet);
+  background: var(--text-principal);
   color: #fff;
   cursor: pointer;
 }
@@ -203,7 +203,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border: 0;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--accent-violet) 10%, var(--fond-carte));
+  background: color-mix(in srgb, var(--text-principal) 10%, var(--fond-carte));
   cursor: pointer;
 }
 

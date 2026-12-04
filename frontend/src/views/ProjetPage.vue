@@ -15,8 +15,14 @@ import {
   IonIcon,
   IonModal,
 } from "@ionic/vue";
-import { add, todayOutline, timeOutline, checkmarkCircleOutline } from "ionicons/icons";
-import { signInWithPopup, signInAnonymously, signOut } from "firebase/auth";
+import {
+  add,
+  todayOutline,
+  timeOutline,
+  checkmarkCircleOutline,
+} from "ionicons/icons";
+import { signInAnonymously, signOut } from "firebase/auth";
+import { connecterAvecGoogle } from "@/services/connexionGoogle";
 import { auth, googleProvider } from "@/services/firebase";
 import { useProjetsInjecte } from "@/composables/useProjets";
 import { useTachesInjecte } from "@/composables/useTaches";
@@ -43,26 +49,54 @@ const avancementTache = (tache: (typeof toutesLesTaches.value)[number]) =>
 
 const progressionStyle = (tache: (typeof toutesLesTaches.value)[number]) => {
   const valeur = Math.min(100, Math.max(0, avancementTache(tache)));
-  return { "--progression": `${valeur * 3.6}deg`, "--pourcentage": `${valeur}%` };
+  return {
+    "--progression": `${valeur * 3.6}deg`,
+    "--pourcentage": `${valeur}%`,
+  };
 };
 
-const tachesAujourdHui = computed(() => toutesLesTaches.value.filter((tache) =>
-  tache.parent_id === null && avancementTache(tache) < 100 &&
-  tache.date_debut === aujourdHui.value
-));
-
-const tachesASvenir = computed(() => toutesLesTaches.value.filter((tache) =>
-  tache.parent_id === null && avancementTache(tache) < 100 &&
-  tache.date_debut !== null && tache.date_debut > aujourdHui.value
-));
-
-const tachesTerminees = computed(() => toutesLesTaches.value.filter((tache) =>
-  tache.parent_id === null && avancementTache(tache) >= 100
-));
-
-const nombreTotalActives = computed(() =>
-  tachesAujourdHui.value.length + tachesASvenir.value.length,
+const tachesAujourdHui = computed(() =>
+  toutesLesTaches.value.filter(
+    (tache) =>
+      tache.parent_id === null &&
+      avancementTache(tache) < 100 &&
+      tache.date_debut === aujourdHui.value,
+  ),
 );
+
+const tachesASvenir = computed(() =>
+  toutesLesTaches.value.filter(
+    (tache) =>
+      tache.parent_id === null &&
+      avancementTache(tache) < 100 &&
+      tache.date_debut !== null &&
+      tache.date_debut > aujourdHui.value,
+  ),
+);
+
+const tachesTerminees = computed(() =>
+  toutesLesTaches.value.filter(
+    (tache) => tache.parent_id === null && avancementTache(tache) >= 100,
+  ),
+);
+
+const nombreTotalActives = computed(
+  () => tachesAujourdHui.value.length + tachesASvenir.value.length,
+);
+
+const connexionGoogle = async () => {
+  try {
+    const resultat = await connecterAvecGoogle();
+
+    console.log("Connexion Google réussie !");
+    console.log("UID :", resultat.user.uid);
+    console.log("Email :", resultat.user.email);
+  } catch (error: any) {
+    console.error("Erreur de connexion Google :", error);
+    console.error("Code Firebase :", error.code);
+    console.error("Message :", error.message);
+  }
+};
 
 // const ouvrirFormulaire = () => {
 //   nouveauProjetNom.value = "";
@@ -124,7 +158,8 @@ onMounted(async () => {
   try {
     arreterEcouteNotifications = await ecouterNotifications((payload) => {
       titreNotification.value = payload.notification?.title || "Mes tâches";
-      corpsNotification.value = payload.notification?.body || "Nouvelle notification reçue.";
+      corpsNotification.value =
+        payload.notification?.body || "Nouvelle notification reçue.";
       toastOuvert.value = true;
     });
   } catch (error) {
@@ -144,7 +179,12 @@ onUnmounted(() => arreterEcouteNotifications?.());
           <p>{{ nombreTotalActives }} active tasks</p>
         </div>
         <ion-buttons slot="end">
-          <ion-button v-if="estConnecte" fill="clear" size="small" @click="signOut(auth)">
+          <ion-button
+            v-if="estConnecte"
+            fill="clear"
+            size="small"
+            @click="signOut(auth)"
+          >
             Déconnexion
           </ion-button>
         </ion-buttons>
@@ -163,10 +203,14 @@ onUnmounted(() => arreterEcouteNotifications?.());
 
       <div v-if="!estConnecte" class="bloc-connexion">
         <p>Connecte-toi pour gérer tes projets et tâches :</p>
-        <ion-button expand="block" @click="signInWithPopup(auth, googleProvider)">
+        <ion-button @click="connexionGoogle">
           Continuer avec Google
         </ion-button>
-        <ion-button expand="block" fill="outline" @click="signInAnonymously(auth)">
+        <ion-button
+          expand="block"
+          fill="outline"
+          @click="signInAnonymously(auth)"
+        >
           Mode invité (Anonyme)
         </ion-button>
       </div>
@@ -199,7 +243,9 @@ onUnmounted(() => arreterEcouteNotifications?.());
             @click="ouvrirTache(tache)"
           >
             <div class="indicateur-avancement" :style="progressionStyle(tache)">
-              <div class="pourcentage">{{ Math.round(avancementTache(tache)) }}%</div>
+              <div class="pourcentage">
+                {{ Math.round(avancementTache(tache)) }}%
+              </div>
             </div>
             <div class="texte-tache">
               <strong>{{ tache.titre }}</strong>
@@ -207,7 +253,9 @@ onUnmounted(() => arreterEcouteNotifications?.());
             </div>
             <span class="point"></span>
           </article>
-          <p v-if="!tachesAujourdHui.length" class="aucune-tache">No tasks for today</p>
+          <p v-if="!tachesAujourdHui.length" class="aucune-tache">
+            No tasks for today
+          </p>
         </section>
 
         <section class="groupe">
@@ -218,14 +266,24 @@ onUnmounted(() => arreterEcouteNotifications?.());
             class="ligne-tache"
             @click="ouvrirTache(tache)"
           >
-            <span class="cocher" @click.stop="tachesStoreRef?.modifierTache(tache.id, { avancement: 100, statut: 'TERMINE' })"></span>
+            <span
+              class="cocher"
+              @click.stop="
+                tachesStoreRef?.modifierTache(tache.id, {
+                  avancement: 100,
+                  statut: 'TERMINE',
+                })
+              "
+            ></span>
             <div class="texte-tache">
               <strong>{{ tache.titre }}</strong>
               <span>{{ tache.date_debut }}</span>
             </div>
             <span class="point"></span>
           </article>
-          <p v-if="!tachesASvenir.length" class="aucune-tache">No upcoming tasks</p>
+          <p v-if="!tachesASvenir.length" class="aucune-tache">
+            No upcoming tasks
+          </p>
         </section>
 
         <section v-if="tachesTerminees.length" class="groupe groupe-termine">
@@ -245,8 +303,16 @@ onUnmounted(() => arreterEcouteNotifications?.());
         </section>
       </main>
 
-      <ion-fab v-if="estConnecte" slot="fixed" vertical="bottom" horizontal="end">
-        <ion-fab-button aria-label="Ajouter un projet" @click="ouvrirFormulaire">
+      <ion-fab
+        v-if="estConnecte"
+        slot="fixed"
+        vertical="bottom"
+        horizontal="end"
+      >
+        <ion-fab-button
+          aria-label="Ajouter un projet"
+          @click="ouvrirFormulaire"
+        >
           <ion-icon :icon="add" />
         </ion-fab-button>
       </ion-fab>
@@ -278,7 +344,12 @@ onUnmounted(() => arreterEcouteNotifications?.());
               clear-input
               :maxlength="80"
             />
-            <ion-button class="bouton-creer" expand="block" type="submit" :disabled="!nouveauProjetNom.trim()">
+            <ion-button
+              class="bouton-creer"
+              expand="block"
+              type="submit"
+              :disabled="!nouveauProjetNom.trim()"
+            >
               Créer le projet
             </ion-button>
           </form>
@@ -356,9 +427,17 @@ ion-title {
   color: var(--accent-violet);
 }
 
-.resume-item:nth-child(3) ion-icon { color: var(--accent-vert); }
-.resume-item span { color: var(--text-doux); font-size: 0.72rem; }
-.resume-item strong { color: var(--text-principal); font-size: 1.08rem; }
+.resume-item:nth-child(3) ion-icon {
+  color: var(--accent-vert);
+}
+.resume-item span {
+  color: var(--text-doux);
+  font-size: 0.72rem;
+}
+.resume-item strong {
+  color: var(--text-principal);
+  font-size: 1.08rem;
+}
 
 .groupe {
   margin-bottom: 22px;
@@ -460,7 +539,9 @@ ion-title {
   background: #ff7b67;
 }
 
-.groupe:nth-of-type(3) .point { background: #8fa9ff; }
+.groupe:nth-of-type(3) .point {
+  background: #8fa9ff;
+}
 .aucune-tache {
   margin: 0;
   padding: 12px;
@@ -495,8 +576,14 @@ ion-fab-button {
 }
 
 @media (min-width: 700px) {
-  .tableau-taches { padding: 0 28px; }
-  .resume { gap: 12px; }
-  .ligne-tache { min-height: 74px; }
+  .tableau-taches {
+    padding: 0 28px;
+  }
+  .resume {
+    gap: 12px;
+  }
+  .ligne-tache {
+    min-height: 74px;
+  }
 }
 </style>
