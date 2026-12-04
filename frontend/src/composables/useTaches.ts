@@ -178,7 +178,7 @@ export function useTaches(userId: string): TachesStore {
     if (chronoActifId.value === tache.id) {
       if (intervalId) clearInterval(intervalId);
       const minutesAjoutees = Math.max(
-        1,
+        0,
         Math.round(secondesChrono.value / 60),
       );
       chronoActifId.value = null;
